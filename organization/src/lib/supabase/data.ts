@@ -3262,15 +3262,50 @@ function extractRemarks(desc: string | null | undefined): string {
 }
 
 /**
- * Removes a wallet history entry or recharge request from the lists, for the
- * head office. Only the row goes: the wallet balance is left as it is, so a
- * deleted approved recharge or charge does not move money back.
+ * How deleting a wallet entry moves the centre's balance: an approved
+ * recharge (credit) comes off it, an approved charge (debit) goes back on,
+ * and a pending or rejected entry never touched it.
+ */
+export function walletDeleteEffect(tx: { amount: number; type: string; status: string }): number {
+  if (String(tx.status).toUpperCase() !== "COMPLETED") return 0;
+  const amount = Math.abs(Number(tx.amount) || 0);
+  return String(tx.type).toUpperCase() === "DEBIT" ? amount : -amount;
+}
+
+const rupees = (n: number) => `₹${Math.abs(n).toLocaleString("en-IN")}`;
+
+/** What the head office is told before deleting a wallet entry. */
+export function walletDeleteWarning(tx: { amount: number; type: string; status: string }): string {
+  const change = walletDeleteEffect(tx);
+  if (change < 0) return `The centre's wallet balance will go down by ${rupees(change)}.`;
+  if (change > 0) return `${rupees(change)} will be added back to the centre's wallet balance.`;
+  return "This entry was never added to the balance, so the wallet balance does not change.";
+}
+
+/** The toast after a delete, from what the database actually did. */
+export function walletDeleteResult(change: number, balanceAfter: number): string {
+  if (!change) return "The wallet balance is unchanged.";
+  return `${change < 0 ? "Balance reduced" : "Balance increased"} by ${rupees(change)}. New balance: ₹${balanceAfter.toLocaleString("en-IN")}.`;
+}
+
+/**
+ * Removes a wallet history entry or recharge request, for the head office,
+ * and undoes its effect on the balance (see walletDeleteEffect). Both happen
+ * in one database transaction in delete_wallet_transaction(), so the history
+ * and the balance cannot disagree afterwards.
  */
 export async function deleteWalletTransaction(id: string) {
-  const { data, error } = await supabase.from("branch_transactions").delete().eq("id", id).select("id");
-  if (error) throw new Error(error.message);
-  assertRemoved(data, "That wallet entry");
-  return { success: true };
+  const { data, error } = await supabase.rpc("delete_wallet_transaction", { p_transaction_id: id });
+  if (error) {
+    if (missingRelation(error) || /delete_wallet_transaction/.test(error.message)) {
+      throw new Error(
+        "Deleting wallet entries is not set up yet. Run supabase/schema/wallet-delete-reverses-balance.sql in Supabase.",
+      );
+    }
+    throw new Error(error.message);
+  }
+  const row = (data || {}) as { change?: number; balanceAfter?: number };
+  return { success: true, change: Number(row.change) || 0, balanceAfter: Number(row.balanceAfter) || 0 };
 }
 
 function mapTransaction(row: Record<string, unknown>): WalletTransactionItem {

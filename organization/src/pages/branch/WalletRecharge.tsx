@@ -62,6 +62,8 @@ import {
   bulkApproveRecharges,
   bulkRejectRecharges,
   deleteWalletTransaction,
+  walletDeleteResult,
+  walletDeleteWarning,
   type WalletTransactionItem,
 } from "@/lib/supabase/data";
 import { RechargeDrawer } from "@/components/branch/RechargeDrawer";
@@ -269,13 +271,13 @@ export default function WalletRecharge() {
     loadData();
   }, [loadData]);
 
-  // Removes the entry from the lists only; the wallet balance stays as it is.
+  // Removes the entry and undoes what it did to the centre's balance.
   const handleDelete = async (tx: WalletTransactionItem) => {
-    if (!window.confirm(`Delete this ${tx.status === "PENDING" ? "recharge request" : "wallet entry"}${tx.reference ? ` (${tx.reference})` : ""}?\n\nOnly the entry is removed. The centre's wallet balance does not change.`)) return;
+    if (!window.confirm(`Delete this ${tx.status === "PENDING" ? "recharge request" : "wallet entry"}${tx.reference ? ` (${tx.reference})` : ""}?\n\n${walletDeleteWarning(tx)}`)) return;
     setProcessingId(tx.id);
     try {
-      await deleteWalletTransaction(tx.id);
-      toast({ title: "Entry deleted", description: "The wallet balance is unchanged." });
+      const result = await deleteWalletTransaction(tx.id);
+      toast({ title: "Entry deleted", description: walletDeleteResult(result.change, result.balanceAfter) });
       loadData(true);
     } catch (e) {
       toast({ title: "Could not delete the entry", description: e instanceof Error ? e.message : undefined, variant: "destructive" });

@@ -4,8 +4,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /**
  * The head office deletes a wallet request or history entry from Wallet
- * Requests. Only the row goes; the balance is not touched. A centre, which
- * reaches the same page, gets no Delete.
+ * Requests. A pending request never touched the balance; deleting an approved
+ * recharge takes its amount back off. A centre, which reaches the same page,
+ * gets no Delete.
  */
 
 const m = vi.hoisted(() => ({ view: "admin", deleteWalletTransaction: vi.fn(), toast: vi.fn() }));
@@ -44,7 +45,7 @@ const show = () => render(<MemoryRouter><WalletRecharge /></MemoryRouter>);
 beforeEach(() => {
   m.view = "admin";
   m.toast.mockReset();
-  m.deleteWalletTransaction.mockReset().mockResolvedValue({ success: true });
+  m.deleteWalletTransaction.mockReset().mockResolvedValue({ success: true, change: 0, balanceAfter: 1200 });
 });
 
 describe("Deleting wallet entries", () => {
@@ -54,6 +55,19 @@ describe("Deleting wallet entries", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Delete wallet entry UTR-t1" }));
     expect(confirm.mock.calls[0][0]).toMatch(/recharge request[\s\S]*balance does not change/);
     await waitFor(() => expect(m.deleteWalletTransaction).toHaveBeenCalledWith("t1"));
+    confirm.mockRestore();
+  });
+
+  it("warns that deleting an approved recharge lowers the balance, and reports it", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    m.deleteWalletTransaction.mockResolvedValue({ success: true, change: -500, balanceAfter: 700 });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete wallet entry UTR-t2" }));
+    expect(confirm.mock.calls[0][0]).toMatch(/balance will go down by ₹500/);
+    await waitFor(() => expect(m.deleteWalletTransaction).toHaveBeenCalledWith("t2"));
+    await waitFor(() =>
+      expect(m.toast).toHaveBeenCalledWith(expect.objectContaining({ description: expect.stringMatching(/reduced by ₹500[\s\S]*₹700/) })),
+    );
     confirm.mockRestore();
   });
 
@@ -70,5 +84,15 @@ describe("Deleting wallet entries", () => {
     show();
     await screen.findByText("UTR-t1");
     expect(screen.queryByRole("button", { name: /Delete wallet entry/ })).toBeNull();
+  });
+});
+
+describe("walletDeleteEffect", async () => {
+  const { walletDeleteEffect } = await vi.importActual<typeof import("@/lib/supabase/data")>("@/lib/supabase/data");
+  it("takes an approved credit off, puts an approved debit back, leaves others", () => {
+    expect(walletDeleteEffect({ amount: 100, type: "credit", status: "COMPLETED" })).toBe(-100);
+    expect(walletDeleteEffect({ amount: 100, type: "DEBIT", status: "COMPLETED" })).toBe(100);
+    expect(walletDeleteEffect({ amount: 100, type: "credit", status: "PENDING" })).toBe(0);
+    expect(walletDeleteEffect({ amount: 100, type: "credit", status: "FAILED" })).toBe(0);
   });
 });

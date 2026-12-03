@@ -24,7 +24,7 @@ import { useMemo, useState, useEffect } from "react";
 import { downloadCsv, downloadHtml, printHtml } from "@/lib/export";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { deleteWalletTransaction, getTransactionsByOrg, getTransactions } from "@/lib/supabase/data";
+import { deleteWalletTransaction, getTransactionsByOrg, getTransactions, walletDeleteResult, walletDeleteWarning } from "@/lib/supabase/data";
 
 interface Transaction {
   id: string;
@@ -36,6 +36,7 @@ interface Transaction {
   amount: number;
   balance: number;
   reference: string;
+  status: string;
 }
 
 const columns: Column<Transaction>[] = [
@@ -211,11 +212,11 @@ export default function BranchTransactions() {
   ];
 
   const removeEntry = async (txn: Transaction) => {
-    if (!window.confirm(`Delete ${txn.reference || "this entry"} from the wallet history?\n\nOnly the entry is removed. The centre's wallet balance does not change.`)) return;
+    if (!window.confirm(`Delete ${txn.reference || "this entry"} from the wallet history?\n\n${walletDeleteWarning(txn)}`)) return;
     try {
-      await deleteWalletTransaction(txn.id);
+      const result = await deleteWalletTransaction(txn.id);
       setRawRows((rows) => rows.filter((r) => r.id !== txn.id));
-      toast({ title: "Entry deleted", description: "The wallet balance is unchanged." });
+      toast({ title: "Entry deleted", description: walletDeleteResult(result.change, result.balanceAfter) });
     } catch (e: any) {
       toast({ title: "Could not delete the entry", description: e?.message, variant: "destructive" });
     }
