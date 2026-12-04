@@ -547,23 +547,27 @@ export default function AdmissionsWorkspace() {
   const selectedSession = sessions.find((s) => s.name === draft.academicYear) ?? null;
   const sessionsForDate = sessionYearsForDate(sessions, draft.admissionDate);
   const sessionOptions: Array<[string, string]> = (() => {
-    // Once there is an admission date, only the session that date falls inside
-    // is offered — the rest cannot accept this admission. With no date yet,
-    // every session still open is offered so the session can be picked first.
-    const offered =
-      draft.admissionDate && sessionsForDate.length
-        ? sessionsForDate
-        : sessions.filter((s) => s.status !== "CLOSED" || s.name === draft.academicYear);
+    // Every session on file is offered, closed and past ones included, so a
+    // back-dated admission can be filed into last year's session. The one the
+    // admission date falls in comes first, then the rest newest first; picking
+    // another moves the date into it (changeSession).
+    const offered = [
+      ...sessionsForDate,
+      ...sessions.filter((s) => !sessionsForDate.includes(s)),
+    ];
     const options = offered.map(
-      (s) => [s.name, `${s.name} (${s.startDate} to ${s.endDate})`] as [string, string],
+      (s) =>
+        [s.name, `${s.name}${s.isCurrent ? " · Current" : ""} (${s.startDate} to ${s.endDate})`] as [string, string],
     );
     if (draft.academicYear && !offered.some((s) => s.name === draft.academicYear)) {
       options.unshift([draft.academicYear, draft.academicYear]);
     }
-    // Past and coming years too, so a back-dated admission has its year even
-    // where no session was set up for it, and any other year can be typed.
+    // Plain years too, for a back-dated admission in a year no session was set
+    // up for -- but not a year a session already covers, which would list the
+    // same year twice under two names.
     for (const year of recentAcademicYears()) {
-      if (!options.some(([v]) => v === year)) options.push([year, year]);
+      const covered = sessions.some((s) => sessionYearsForDate([s], `${year.slice(0, 4)}-10-01`).length);
+      if (!covered && !options.some(([v]) => v === year)) options.push([year, year]);
     }
     options.push([CUSTOM_YEAR, "Other year (type it)"]);
     return options;

@@ -333,3 +333,13 @@ describe("admissionDateProblem", () => {
     expect(admissionDateProblem(year, "2026-01-01")).toContain("2026-04-01");
   });
 });
+
+import { statusForDates } from "@/pages/session/AllSessionYears";
+
+describe("statusForDates", () => {
+  const today = "2026-12-03";
+  it("closes a back-dated session", () => expect(statusForDates("2024-04-01", "2025-03-31", today)).toBe("CLOSED"));
+  it("activates the running one", () => expect(statusForDates("2026-04-01", "2027-03-31", today)).toBe("ACTIVE"));
+  it("marks a future one upcoming", () => expect(statusForDates("2027-04-01", "2028-03-31", today)).toBe("UPCOMING"));
+  it("waits for both dates", () => expect(statusForDates("2026-04-01", "", today)).toBeNull());
+});

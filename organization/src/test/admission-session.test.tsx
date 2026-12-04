@@ -155,7 +155,7 @@ beforeEach(() => {
 });
 
 describe("Admission session", () => {
-  it("offers only the session the admission date falls inside", async () => {
+  it("offers every session, the one the date falls in first", async () => {
     draft({ admissionDate: "2026-07-15", academicYear: "Session 2026-2027" });
     await renderForm();
 
@@ -165,12 +165,27 @@ describe("Admission session", () => {
       .getAllByRole("option")
       .map((option) => option.textContent);
 
-    // The session the date falls in comes first; past years and a typed year
-    // follow, for an admission filed into a year no session was set up for.
-    expect(options[0]).toContain("Session 2026-2027");
-    expect(options.some((o) => o?.includes("Session 2025-2026"))).toBe(false);
+    // The session the date falls in comes first and is marked current; the
+    // closed previous session is still there for a back-dated admission.
+    expect(options[0]).toContain("Session 2026-2027 · Current");
+    expect(options.some((o) => o?.includes("Session 2025-2026"))).toBe(true);
+    expect(options.some((o) => o?.includes("Session 2027-2028"))).toBe(true);
+    // Plain years only where no session covers them.
     expect(options).toContain("2023-24");
+    expect(options).not.toContain("2025-26");
     expect(options.at(-1)).toBe("Other year (type it)");
+  });
+
+  it("files into a past session picked from the list", async () => {
+    draft({ admissionDate: "2026-07-15", academicYear: "Session 2026-2027" });
+    await renderForm();
+
+    fireEvent.keyDown(sessionTrigger(), { key: "Enter" });
+    await waitFor(() => expect(screen.getByRole("listbox")).toBeInTheDocument());
+    fireEvent.click(within(screen.getByRole("listbox")).getByText(/Session 2025-2026/));
+    await waitFor(() => expect(sessionTrigger()).toHaveTextContent("Session 2025-2026"));
+    // The date moves into the picked session rather than being refused.
+    await waitFor(() => expect(dateText("Admission date")).toContain("01 Apr 2025"));
   });
 
   it("follows the admission date into the session that contains it", async () => {

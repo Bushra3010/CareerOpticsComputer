@@ -87,6 +87,18 @@ const blank: Draft = {
   description: "",
 };
 
+/**
+ * The status the dates imply: a session that has already ended is Closed, one
+ * running today Active, one still to come Upcoming. A back-dated session is
+ * entered as Closed without the office having to remember to change it.
+ */
+export const statusForDates = (startDate: string, endDate: string, today = new Date().toISOString().slice(0, 10)): SessionYearStatus | null => {
+  if (!startDate || !endDate) return null;
+  if (endDate < today) return "CLOSED";
+  if (startDate <= today) return "ACTIVE";
+  return "UPCOMING";
+};
+
 const STATUS_LABELS: Record<SessionYearStatus, string> = {
   ACTIVE: "Active",
   UPCOMING: "Upcoming",
@@ -157,6 +169,14 @@ export function SessionYearsScreen({ openOnLoad = false }: { openOnLoad?: boolea
     });
     setFormOpen(true);
   };
+
+  /** Dates change the status with them when creating; an edit keeps the one chosen. */
+  const changeDates = (change: Partial<Pick<Draft, "startDate" | "endDate">>) =>
+    setDraft((previous) => {
+      const next = { ...previous, ...change };
+      const implied = editing ? null : statusForDates(next.startDate, next.endDate);
+      return implied ? { ...next, status: implied } : next;
+    });
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -408,11 +428,11 @@ export function SessionYearsScreen({ openOnLoad = false }: { openOnLoad?: boolea
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="session-start">Start Date *</Label>
-                <DatePicker value={draft.startDate} onChange={(v) => setDraft({ ...draft, startDate: v })} id="session-start" />
+                <DatePicker value={draft.startDate} onChange={(v) => changeDates({ startDate: v })} id="session-start" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="session-end">End Date *</Label>
-                <DatePicker value={draft.endDate} onChange={(v) => setDraft({ ...draft, endDate: v })} id="session-end" />
+                <DatePicker value={draft.endDate} onChange={(v) => changeDates({ endDate: v })} id="session-end" />
               </div>
             </div>
             <div className="space-y-2">
@@ -443,8 +463,8 @@ export function SessionYearsScreen({ openOnLoad = false }: { openOnLoad?: boolea
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              The dates decide which session an admission can be filed against, so they are what the
-              admission form checks the admission date against.
+              Past sessions can be added too (for example 2024-2025) so back-dated admissions can be
+              filed into them. The dates decide which session an admission date falls in.
             </p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
