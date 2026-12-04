@@ -35,6 +35,9 @@ export interface SelectWithCustomProps {
   id?: string;
   disabled?: boolean;
   className?: string;
+  /** A search box in the list; lists of ten or more get one anyway. */
+  searchable?: boolean;
+  searchPlaceholder?: string;
 }
 
 export function SelectWithCustom({
@@ -49,6 +52,8 @@ export function SelectWithCustom({
   id,
   disabled,
   className,
+  searchable,
+  searchPlaceholder,
 }: SelectWithCustomProps) {
   const list = normaliseChoices(options);
   const controlled = value !== undefined;
@@ -97,6 +102,8 @@ export function SelectWithCustom({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent
+          searchable={searchable}
+          searchPlaceholder={searchPlaceholder}
           onCloseAutoFocus={(event) => {
             if (!wantsBox.current) return;
             wantsBox.current = false;

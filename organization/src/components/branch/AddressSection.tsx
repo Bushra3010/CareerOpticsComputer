@@ -3,12 +3,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { MapPin } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { INDIAN_STATES, DISTRICTS_BY_STATE, canonicalState } from "@/data/indianStates";
 import { blocksFor, citiesFor } from "@/data/indianCities";
 import { SelectWithCustom } from "@/components/ui/select-with-custom";
 import { lookupPincode, geocode, uniqueSorted, type PostalPlace } from "@/lib/postal";
+import { placeLabel, searchPlaces, type PlaceMatch } from "@/lib/placeSearch";
 
 /** Values to start from, e.g. a franchise lead being converted; read once, on mount. */
 export interface AddressInitial {
@@ -19,7 +20,10 @@ export interface AddressInitial {
   pincode?: string;
 }
 
-export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
+export function AddressSection({
+  initial,
+  onPlaceChange,
+}: { initial?: AddressInitial; onPlaceChange?: (place: { state: string; district: string; city: string }) => void } = {}) {
   // Select values are the plain names, so they round-trip into the lookup
   // tables unchanged. Slugging broke on names containing "and"
   // ("Jammu and Kashmir" -> "Jammu And Kashmir", which matches no key).
@@ -51,6 +55,29 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
   const [longitude, setLongitude] = useState("");
   const [postal, setPostal] = useState<PostalPlace[]>([]);
   const [pinStatus, setPinStatus] = useState<"idle" | "loading" | "found" | "missing">("idle");
+
+  // The parent (Create Branch) makes the centre's code from the state and city.
+  useEffect(() => {
+    onPlaceChange?.({ state: stateKey, district: districtKey, city: cityQuery });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey, districtKey, cityQuery]);
+
+  // One box that finds a town, block or district and fills the fields below.
+  const [findQuery, setFindQuery] = useState("");
+  const [findOpen, setFindOpen] = useState(false);
+  const [findActive, setFindActive] = useState(0);
+  const matches = useMemo(() => searchPlaces(findQuery), [findQuery]);
+  const pickPlace = (place: PlaceMatch) => {
+    if (INDIAN_STATES.includes(place.state)) setStateKey(place.state);
+    const known = (DISTRICTS_BY_STATE[place.state] || []).find((d) => d.toLowerCase() === place.district.toLowerCase());
+    if (!known) setExtraDistrict(place.district);
+    setDistrictKey(known ?? place.district);
+    setBlockQuery(place.block);
+    // A block is usually also the town's name; a district alone leaves the city to pick.
+    setCityQuery(place.city || place.block);
+    setFindQuery(place.city || place.block || place.district);
+    setFindOpen(false);
+  };
 
   // A PIN code resolves the whole tail of the address, so prefer its data and
   // fall back to the bundled table when the lookup found nothing.
@@ -141,6 +168,68 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
             Optional. Open the branch in Google Maps, tap Share, and paste the link here.
           </p>
         </div>
+        <div className="relative space-y-2">
+          <Label htmlFor="placeFind">Find city / district</Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="placeFind"
+              role="combobox"
+              aria-expanded={findOpen && matches.length > 0}
+              aria-controls="placeFind-list"
+              autoComplete="off"
+              className="pl-9"
+              placeholder="Type the town or district, e.g. Arrah"
+              value={findQuery}
+              onChange={(e) => {
+                setFindQuery(e.target.value);
+                setFindActive(0);
+                setFindOpen(true);
+              }}
+              onFocus={() => setFindOpen(true)}
+              onBlur={() => setTimeout(() => setFindOpen(false), 150)}
+              onKeyDown={(e) => {
+                if (!matches.length) return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setFindActive((i) => Math.min(i + 1, matches.length - 1));
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setFindActive((i) => Math.max(i - 1, 0));
+                } else if (e.key === "Enter") {
+                  // Enter picks, rather than submitting the whole branch form.
+                  e.preventDefault();
+                  pickPlace(matches[findActive] ?? matches[0]);
+                }
+              }}
+            />
+          </div>
+          {findOpen && matches.length > 0 && (
+            <ul
+              id="placeFind-list"
+              role="listbox"
+              className="absolute z-50 mt-1 max-h-64 w-full overflow-auto rounded-md border bg-popover p-1 text-sm shadow-md"
+            >
+              {matches.map((place, i) => (
+                <li
+                  key={`${place.kind}-${place.name}-${place.district}-${place.state}`}
+                  role="option"
+                  aria-selected={i === findActive}
+                  className={`cursor-pointer rounded px-2 py-1.5 ${i === findActive ? "bg-accent text-accent-foreground" : "hover:bg-accent"}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickPlace(place);
+                  }}
+                >
+                  {placeLabel(place)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Picks the state, district and city for you. Or choose them below, or enter the PIN code.
+          </p>
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="state">State *</Label>
@@ -158,7 +247,7 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
               <SelectTrigger id="state">
                 <SelectValue placeholder="Select state" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable searchPlaceholder="Search state…">
                 {INDIAN_STATES.map((state) => (
                   <SelectItem key={state} value={state}>
                     {state}
@@ -184,7 +273,7 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
                   placeholder={stateKey ? "Select district" : "Select state first"}
                 />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable searchPlaceholder="Search district…">
                 {availableDistricts.map((district) => (
                   <SelectItem key={district} value={district}>
                     {district}
@@ -207,6 +296,8 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
               options={places.blocks}
               placeholder={districtKey ? "Select block" : "Select district first"}
               customPlaceholder="Type the block"
+              searchable
+              searchPlaceholder="Search block…"
               disabled={!districtKey}
             />
           </div>
@@ -220,6 +311,8 @@ export function AddressSection({ initial }: { initial?: AddressInitial } = {}) {
               options={places.cities}
               placeholder={districtKey ? "Select city" : "Select district first"}
               customPlaceholder="Type the city"
+              searchable
+              searchPlaceholder="Search city…"
               disabled={!districtKey}
             />
           </div>

@@ -18,7 +18,15 @@ const instituteTypes = [
   { value: "paramedical", label: "Paramedical Institute" },
 ];
 
-export function BranchInfoSection() {
+/**
+ * `code` is the code made from the state and city (Create Branch works it
+ * out). It fills the field by itself and follows the address until someone
+ * types their own; `locked` shows it read-only, for a centre adding a centre,
+ * whose number the database gives on saving.
+ */
+export function BranchInfoSection({ code = "", locked = false }: { code?: string; locked?: boolean } = {}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const shown = locked ? code : typed ?? code;
   const { user } = useAuth();
   const [sessions, setSessions] = useState<SessionYear[]>([]);
 
@@ -50,7 +58,22 @@ export function BranchInfoSection() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="branchCode">Branch Code</Label>
-            <Input id="branchCode" name="branchCode" placeholder="Leave blank: made for you, e.g. COCA/BR/AR/002" />
+            <Input
+              id="branchCode"
+              name="branchCode"
+              autoComplete="off"
+              readOnly={locked}
+              value={shown}
+              onChange={(e) => setTyped(e.target.value ? e.target.value.toUpperCase() : null)}
+              placeholder="Made for you once the state and city are chosen"
+            />
+            <p className="text-xs text-muted-foreground">
+              {locked
+                ? "The number at the end is given when the centre is saved."
+                : typed !== null && typed !== code
+                  ? "Your own code. Clear it to use the one made for you."
+                  : "Made automatically from the state and city. You can change it."}
+            </p>
           </div>
         </div>
         <div className="grid gap-4 md:grid-cols-3">

@@ -23,7 +23,7 @@ import {
   type FranchiseLead,
 } from "@/lib/supabase/data";
 import { canonicalState } from "@/data/indianStates";
-import { loginIdFromCode, nextBranchCode } from "@/lib/branchCode";
+import { codePrefix, loginIdFromCode, nextBranchCode } from "@/lib/branchCode";
 import { storedChoice } from "@/lib/choices";
 
 interface Branch {
@@ -74,6 +74,17 @@ export default function CreateBranch() {
   const [lead, setLead] = useState<FranchiseLead | null>(null);
   const [leadLoading, setLeadLoading] = useState(Boolean(leadId));
   const formRef = useRef<HTMLFormElement>(null);
+
+  // The code is made as soon as the state and city are known, and shown in
+  // its field. A centre cannot see every code, so for it only the prefix is
+  // shown and the database adds the number on saving.
+  const [place, setPlace] = useState({ state: "", city: "" });
+  const autoCode =
+    place.state && place.city
+      ? isCentre
+        ? `${codePrefix(place.state, place.city)}…`
+        : nextBranchCode(place.state, place.city, branches.map((b) => b.code))
+      : "";
 
   useEffect(() => {
     if (!leadId) return;
@@ -147,7 +158,7 @@ export default function CreateBranch() {
     }
 
     // Left blank, the code and the login ID are made for the centre.
-    const code = (value("branchCode") || nextBranchCode(value("state"), value("city"), branches.map((b) => b.code))).toUpperCase();
+    const code = ((isCentre ? "" : value("branchCode")) || nextBranchCode(value("state"), value("city"), branches.map((b) => b.code))).toUpperCase();
     if (branches.some((branch) => branch.code.toUpperCase() === code)) {
       toast({
         title: "Branch code already used",
@@ -336,7 +347,7 @@ export default function CreateBranch() {
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
           <p className="font-semibold">Filled from franchise lead {lead.leadNo}</p>
           <p className="mt-1 text-muted-foreground">
-            Director, contact and address came from the lead. Add the <b>Branch Name</b> and <b>Branch Code</b>, check the rest,
+            Director, contact and address came from the lead. Add the <b>Branch Name</b> (the code is made for you), check the rest,
             set the branch login password, then Create Branch — the lead is marked Converted and linked to the new branch.
           </p>
         </div>
@@ -348,13 +359,14 @@ export default function CreateBranch() {
       <form ref={formRef} onSubmit={submit} key={lead?.id ?? "blank"}>
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">
-            <BranchInfoSection />
+            <BranchInfoSection code={autoCode} locked={isCentre} />
             <AddressSection
               initial={
                 lead
                   ? { address: [lead.address, lead.landmark].filter(Boolean).join(", "), state: lead.state, district: lead.district, city: lead.city, pincode: lead.pincode }
                   : undefined
               }
+              onPlaceChange={({ state, city }) => setPlace((p) => (p.state === state && p.city === city ? p : { state, city }))}
             />
             <ContactSection />
             <DirectorInfoSection />
