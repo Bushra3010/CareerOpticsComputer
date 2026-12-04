@@ -312,5 +312,8 @@ export function withLeadAccess(
     return [...new Set([...modules, ...pages])];
   }
   const base = modules.length ? modules : viewPages;
-  return base.filter((page) => !pages.includes(page));
+  const left = base.filter((page) => !pages.includes(page));
+  // An empty list would mean the whole menu again, so a role left with no
+  // pages (a Telecaller with its leads taken away) keeps only the home page.
+  return left.length ? left : ["/"];
 }

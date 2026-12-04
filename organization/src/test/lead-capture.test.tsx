@@ -109,6 +109,15 @@ describe("lead access on a role", () => {
     expect(withLeadAccess([], "admin", true, adminPages)).toEqual([]);
   });
 
+  it("switching it off a telecaller does not hand them the whole menu", () => {
+    const off = withLeadAccess(["/enquiry/admission-leads", "/branch/leads"], "admin", false, adminPages);
+    expect(off).toEqual(["/"]);
+    expect(canAccessWithRole("admin", "/enquiry/admission-leads", off)).toBe(false);
+    expect(canAccessWithRole("admin", "/user/all", off)).toBe(false);
+    expect(canAccessWithRole("admin", "/", off)).toBe(true);
+    expect(menuFor("admin", off)).toEqual([]);
+  });
+
   it("a telecaller with only the lead pages opens them and nothing else", () => {
     const telecaller = ["/enquiry/admission-leads", "/branch/leads"];
     expect(canAccessWithRole("admin", "/enquiry/admission-leads", telecaller)).toBe(true);

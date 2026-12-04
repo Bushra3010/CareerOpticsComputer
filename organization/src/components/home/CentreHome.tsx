@@ -178,7 +178,9 @@ export function CentreHome() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {cards.map((c) => (
+        {/* A narrowed role (a Telecaller, say) sees only the figures of pages
+            it may open -- not the institute's payments and dues. */}
+        {cards.filter((c) => !allowedPaths?.length || c.to).map((c) => (
           <StatCard key={c.label} {...c} />
         ))}
       </div>
