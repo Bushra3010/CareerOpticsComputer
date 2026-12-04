@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Shield, SlidersHorizontal, Trash2, Users } from "lucide-react";
+import { Loader2, Pencil, PhoneCall, Plus, Shield, SlidersHorizontal, Trash2, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { canManageUsers, grantableRoles } from "@/lib/supabase/data";
@@ -48,6 +49,15 @@ import {
   type SystemRole,
 } from "@/lib/supabase/data";
 import { viewForRole } from "@/lib/roles";
+import { modulesForView } from "@/lib/navigation";
+import { LEAD_PAGES, hasLeadAccess, withLeadAccess } from "@/lib/leads";
+
+/** The role a head office gives its callers: the two lead pages and nothing else. */
+const TELECALLER = {
+  name: "Telecaller",
+  description: "Calls student and franchise leads and records the follow-ups.",
+  baseRole: "ORGANIZATION_ADMIN" as SystemRole,
+};
 
 /**
  * The institute's own roles.
@@ -189,6 +199,56 @@ export default function UserRoles() {
     }
   };
 
+  const hasTelecaller = roles.some((role) => role.name.trim().toLowerCase() === "telecaller");
+  const [switching, setSwitching] = useState<string | null>(null);
+
+  const addTelecaller = async () => {
+    if (!organizationId) return;
+    setSaving(true);
+    try {
+      await createRole(organizationId, { ...TELECALLER, modules: LEAD_PAGES.admin });
+      toast({
+        title: "Telecaller role created",
+        description: "Give it to a user under All Users. It opens Student Leads and Franchise Leads only.",
+      });
+      await load();
+    } catch (error) {
+      toast({
+        title: "Could not create the Telecaller role",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Lead access is the lead pages being in the role's menu: on adds them, off takes them out. */
+  const setLeadAccess = async (role: RoleRow, on: boolean) => {
+    const view = viewForRole(role.baseRole);
+    const viewPages = modulesForView(view).flatMap((group) => group.items.map((item) => item.url));
+    const modules = withLeadAccess(role.modules, view, on, viewPages);
+    setSwitching(role.id);
+    try {
+      await updateRole(role.id, { modules });
+      setRoles((list) => list.map((r) => (r.id === role.id ? { ...r, modules } : r)));
+      toast({
+        title: on ? "Lead access given" : "Lead access taken away",
+        description: on
+          ? `"${role.name}" can now open the lead pages.`
+          : `"${role.name}" no longer sees Student Leads or Franchise Leads.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not change lead access",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
+    } finally {
+      setSwitching(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     try {
@@ -221,6 +281,12 @@ export default function UserRoles() {
                 <SlidersHorizontal className="h-4 w-4" />
                 Access control
               </Button>
+              {!hasTelecaller && !notInstalled && !loading && (
+                <Button variant="outline" className="gap-2" onClick={addTelecaller} disabled={saving}>
+                  <PhoneCall className="h-4 w-4" />
+                  Add Telecaller role
+                </Button>
+              )}
               <Button className="gap-2" onClick={openCreate} disabled={notInstalled}>
                 <Plus className="h-4 w-4" />
                 New role
@@ -285,6 +351,24 @@ export default function UserRoles() {
                       : `${role.modules.length} pages`}
                   </span>
                 </div>
+
+                {LEAD_PAGES[viewForRole(role.baseRole)].length > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                    <Label htmlFor={`leads-${role.id}`} className="flex items-center gap-2 text-sm font-normal">
+                      <PhoneCall className="h-3.5 w-3.5 text-primary" />
+                      Lead access
+                    </Label>
+                    <Switch
+                      id={`leads-${role.id}`}
+                      aria-label={`Lead access for ${role.name}`}
+                      checked={hasLeadAccess(role.modules, viewForRole(role.baseRole))}
+                      // The institute's own administrators keep the leads: switching
+                      // them off would only lock the head office out of its own list.
+                      disabled={!mayEdit || switching === role.id || notInstalled || (role.isSystem && role.baseRole === "ORGANIZATION_ADMIN")}
+                      onCheckedChange={(on) => void setLeadAccess(role, on)}
+                    />
+                  </div>
+                )}
 
                 {mayEdit && (
                   <div className="flex gap-2">

@@ -5405,7 +5405,24 @@ export interface AdmissionLead {
   followUpType: string;
   studentId: string;
   createdAt: string;
+  /** The ad campaign it came from, when it came through a lead form link
+   *  (lead-capture.sql). Empty for leads typed in at the centre. */
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmContent: string;
+  /** 'lead-form', 'website', or empty when typed in. */
+  captureForm: string;
 }
+
+/** The tracking columns lead-capture.sql adds to both lead tables. */
+const trackingOf = (row: Record<string, unknown>) => ({
+  utmSource: text(row.utmSource),
+  utmMedium: text(row.utmMedium),
+  utmCampaign: text(row.utmCampaign),
+  utmContent: text(row.utmContent),
+  captureForm: text(row.captureForm),
+});
 
 export interface LeadActivity {
   id: string;
@@ -5449,6 +5466,7 @@ const toLead = (row: Record<string, unknown>): AdmissionLead => ({
   followUpType: text(row.followUpType),
   studentId: text(row.studentId),
   createdAt: text(row.createdAt),
+  ...trackingOf(row),
 });
 
 /**
@@ -5632,6 +5650,11 @@ export interface FranchiseLead {
   source: string;
   /** The branch this lead became, once it was converted from Add Franchise. */
   branchId: string;
+  utmSource: string;
+  utmMedium: string;
+  utmCampaign: string;
+  utmContent: string;
+  captureForm: string;
 }
 
 const isMissingFranchiseTable = (error: { code?: string; message?: string } | null) => {
@@ -5676,8 +5699,15 @@ const toFranchiseLead = (row: Record<string, unknown>): FranchiseLead => ({
   followUpAt: text(row.followUpAt),
   followUpType: text(row.followUpType),
   createdAt: text(row.createdAt),
-  source: text(row.franchiseType) || "Not recorded",
+  // Its own column since lead-capture.sql; before that the page read the
+  // franchise type here, and a lead saved then still has only that.
+  source:
+    text(row.source) ||
+    (text(row.remarks).startsWith("Applied on the website") ? "Website" : "") ||
+    text(row.franchiseType) ||
+    "Not recorded",
   branchId: text(row.branchId),
+  ...trackingOf(row),
 });
 
 export async function getFranchiseLeads(organizationId: string | null) {

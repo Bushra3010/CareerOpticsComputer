@@ -36,6 +36,11 @@ const lead = (over: Partial<AdmissionLead> = {}): AdmissionLead => ({
   followUpType: "",
   studentId: "",
   createdAt: "2026-09-10T09:00:00",
+  utmSource: "",
+  utmMedium: "",
+  utmCampaign: "",
+  utmContent: "",
+  captureForm: "",
   ...over,
 });
 

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DataTable, type Column, type TableFilter } from "@/components/ui/DataTable";
 import { ContactActions } from "@/components/ui/ContactActions";
+import { LeadCapturePanel } from "@/components/leads/LeadCapturePanel";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
@@ -396,7 +397,12 @@ export default function AdmissionLeads() {
       key: "source",
       header: "Source",
       sortable: true,
-      cell: (lead) => <Badge variant="outline">{lead.source || "Not recorded"}</Badge>,
+      cell: (lead) => (
+        <div className="space-y-1">
+          <Badge variant="outline">{lead.source || "Not recorded"}</Badge>
+          {lead.utmCampaign && <p className="text-xs text-muted-foreground">{lead.utmCampaign}</p>}
+        </div>
+      ),
     },
     {
       key: "counsellor",
@@ -462,6 +468,7 @@ export default function AdmissionLeads() {
     { label: "Status", key: "status", options: [...ALL_STAGES] },
     { label: "Course", key: "courseInterested" },
     { label: "Source", key: "source" },
+    { label: "Campaign", key: "utmCampaign" },
     { label: "Counsellor", key: "counsellor" },
     {
       label: "Follow-up",
@@ -474,9 +481,9 @@ export default function AdmissionLeads() {
   return (
     <AppLayout>
       <PageHeader
-        title="Admission Lead Dashboard"
-        description="Manage student enquiries, counselling, demo classes and admissions"
-        breadcrumbs={[{ label: "Enquiry Management", href: "/enquiry/branch" }, { label: "Admission Leads" }]}
+        title="Student Leads"
+        description="Student enquiries from the website, lead forms and ads — through counselling and demo class to admission"
+        breadcrumbs={[{ label: "Leads", href: "/enquiry/admission-leads" }, { label: "Student Leads" }]}
         actions={
           <div className="flex gap-2">
             <Button variant="outline" className="gap-2" onClick={exportLeads} disabled={!leads.length}>
@@ -517,6 +524,8 @@ export default function AdmissionLeads() {
           variant="success"
         />
       </div>
+
+      <LeadCapturePanel kind="student" leads={leads} convertedStage="Admission" centreId={branchId} />
 
       <div className="mb-6 grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
@@ -933,6 +942,7 @@ export default function AdmissionLeads() {
                   ["Qualification", detail.qualification || "—"],
                   ["Preferred batch", detail.preferredBatch || "—"],
                   ["Counsellor", detail.counsellor || "—"],
+                  ["Ad campaign", detail.utmCampaign || "—"],
                   ["City", detail.city || "—"],
                   ["Expected admission", detail.expectedAdmissionAt ? new Date(detail.expectedAdmissionAt).toLocaleDateString("en-IN") : "—"],
                   ["Next follow-up", detail.followUpAt ? new Date(detail.followUpAt).toLocaleString("en-IN") : "Not set"],

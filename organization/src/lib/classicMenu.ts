@@ -8,6 +8,7 @@ import {
   Settings,
   Globe,
   Megaphone,
+  PhoneCall,
   Printer,
   Trophy,
   GraduationCap,
@@ -74,6 +75,7 @@ const FRANCHISE_PLAN: Plan = [
       ["/student/passout", "Passout Students"],
     ],
   },
+  { title: "Student Leads", icon: PhoneCall, urls: [["/enquiry/admission-leads", "Student Leads"]] },
   // A centre adds a centre under the head office (franchise-sub-centres.sql).
   { title: "Add Franchise", icon: Store, urls: [["/branch/create", "Add Franchise"]] },
   { title: "Admission Forms", icon: Globe, urls: ["/centre/admission-forms"] },
@@ -133,7 +135,6 @@ const ADMIN_PLAN: Plan = [
     urls: [
       ["/branch/create", "Add Franchise"],
       ["/branch/view", "All Franchises"],
-      ["/branch/leads", "Franchise Leads"],
       ["/branch/wallet", "Wallet Requests (Approve)"],
       ["/branch/transactions", "Wallet Transactions"],
       "/branch/charges",
@@ -164,8 +165,16 @@ const ADMIN_PLAN: Plan = [
       ["/centre/students?type=online", "Online Students"],
       ["/centre/students?type=deactivated", "Deactivated Students"],
       "/centre/student-add",
-      ["/enquiry/admission-leads", "Admission Leads"],
       ["/student/passout", "Passout Students"],
+    ],
+  },
+  // Student and franchise enquiries, with their lead forms for ads.
+  {
+    title: "Leads",
+    icon: PhoneCall,
+    urls: [
+      ["/enquiry/admission-leads", "Student Leads"],
+      ["/branch/leads", "Franchise Leads"],
     ],
   },
   { title: "Admission Forms", icon: Globe, urls: ["/centre/admission-forms"] },
@@ -238,7 +247,7 @@ export function classicMenu(view: View, allowed?: string[] | null): ClassicEntry
   // Anything the centre can open that the plan above does not place still gets
   // a home, so a page added to the franchise menu later is never unreachable.
   const placed = new Set(FRANCHISE_PLAN.flatMap((p) => p.urls.map((u) => (Array.isArray(u) ? u[0] : u).split("?")[0])));
-  const superseded = new Set(["/reception/enquiry", "/reception/dispatch", "/student/view", "/student/admission-form", "/student/online-admissions", "/enquiry/branch", "/enquiry/online-student", "/course/batch/create", "/course/batch/timing", "/course/batch/assign", "/course/batch/assign-students", "/attendance/mark", "/attendance/qr", "/attendance/report", "/attendance/logs", "/online-exam/create", "/online-exam/assign", "/online-exam/marks", "/exam/guide", "/exam/schedule", "/exam/marks-list", "/expense/expense-voucher", "/expense/deposit-voucher", "/branch/wallet", "/branch/transactions", "/branch/charges", "/enquiry/admission-leads"]);
+  const superseded = new Set(["/reception/enquiry", "/reception/dispatch", "/student/view", "/student/admission-form", "/student/online-admissions", "/enquiry/branch", "/enquiry/online-student", "/course/batch/create", "/course/batch/timing", "/course/batch/assign", "/course/batch/assign-students", "/attendance/mark", "/attendance/qr", "/attendance/report", "/attendance/logs", "/online-exam/create", "/online-exam/assign", "/online-exam/marks", "/exam/guide", "/exam/schedule", "/exam/marks-list", "/expense/expense-voucher", "/expense/deposit-voucher", "/branch/wallet", "/branch/transactions", "/branch/charges"]);
   const rest = groups.flatMap((g) => g.items).filter((i) => !placed.has(i.url) && !superseded.has(i.url));
   if (rest.length) entries.push({ title: "More", icon: Users, items: rest.map((i) => ({ title: i.title, url: i.url })) });
   return entries;

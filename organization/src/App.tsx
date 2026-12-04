@@ -71,6 +71,7 @@ const CentreAttendance = lazy(() => import("./pages/centre/CentreAttendance"));
 // Enquiry Management
 const BranchEnquiry = lazy(() => import("./pages/enquiry/BranchEnquiry"));
 const AdmissionLeads = lazy(() => import("./pages/enquiry/AdmissionLeads"));
+const LeadForm = lazy(() => import("./pages/public/LeadForm"));
 const OnlineBranchEnquiry = lazy(() => import("./pages/enquiry/OnlineBranchEnquiry"));
 const OnlineStudentEnquiry = lazy(() => import("./pages/enquiry/OnlineStudentEnquiry"));
 
@@ -204,6 +205,9 @@ const App = () => (
           <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/apply" element={<OnlineAdmission />} />
+          {/* Lead forms for ads, open without a login (lead-capture.sql). */}
+          <Route path="/lead/student" element={<LeadForm kind="student" />} />
+          <Route path="/lead/franchise" element={<LeadForm kind="franchise" />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route element={<ProtectedRoute />}>
           {/* Dashboard */}

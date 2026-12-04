@@ -48,6 +48,7 @@ import {
   User,
   Images,
   Newspaper,
+  PhoneCall,
 } from "lucide-react";
 import { VIEWS, type View } from "@/lib/roles";
 import type { Permissions } from "@/lib/permissions";
@@ -74,11 +75,21 @@ export const menuItems: MenuItem[] = [
     ],
   },
   {
+    // Student and franchise enquiries: website applications, the public lead
+    // forms ads link to (lead-capture.sql), and leads typed in. A role's lead
+    // access is these pages (see LEAD_PAGES in lib/leads.ts).
+    title: "Leads",
+    icon: PhoneCall,
+    items: [
+      { title: "Student Leads", url: "/enquiry/admission-leads", icon: GraduationCap },
+      { title: "Franchise Leads", url: "/branch/leads", icon: Building2 },
+    ],
+  },
+  {
     title: "Branch Management",
     icon: Building2,
     items: [
       { title: "Create Branch", url: "/branch/create", icon: Building2 },
-      { title: "Branch Leads", url: "/branch/leads", icon: Building2 },
       { title: "View Branch", url: "/branch/view", icon: Building2 },
       { title: "Wallet Recharge", url: "/branch/wallet", icon: Wallet },
       { title: "Centre Charges", url: "/branch/charges", icon: Wallet },
@@ -93,7 +104,6 @@ export const menuItems: MenuItem[] = [
     icon: MessageSquare,
     items: [
       { title: "Branch Enquiry", url: "/enquiry/branch", icon: MessageSquare },
-      { title: "Admission Leads", url: "/enquiry/admission-leads", icon: MessageSquare },
       { title: "Online Branch Enquiry", url: "/enquiry/online-branch", icon: Globe },
       { title: "Online Student Enquiry", url: "/enquiry/online-student", icon: GraduationCap },
     ],
@@ -331,9 +341,9 @@ const franchiseMenu: MenuItem[] = [
     "/centre/profile",
   ]),
   ...scope("Reception", ["/reception/enquiry", "/reception/dispatch"]),
+  ...scope("Leads", ["/enquiry/admission-leads"]),
   ...scope("Enquiry Management", [
     "/enquiry/branch",
-    "/enquiry/admission-leads",
     "/enquiry/online-student",
   ]),
   ...scope("Student Management", [

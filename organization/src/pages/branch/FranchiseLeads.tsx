@@ -5,6 +5,7 @@ import { StatsCard } from "@/components/ui/StatsCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LeadCapturePanel } from "@/components/leads/LeadCapturePanel";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,6 +50,7 @@ const EXPERIENCE = ["No Experience", "Education", "Computer Institute", "Cyber C
 const FRANCHISE_TYPES = ["Computer Education Centre", "Cyber Cafe + Education", "AI & Automation Centre", "Multi-Service Centre", "Full Franchise"];
 const ACTIVITIES = ["Call", "WhatsApp", "Meeting", "Site Visit", "Document Collection", "Agreement Discussion", "Payment Discussion"];
 const FACILITIES = ["Internet", "Printer / Scanner", "White board", "Washroom"];
+const SOURCES = ["Walk-in", "Phone Call", "Website", "Facebook Ads", "Instagram Ads", "Google Ads", "WhatsApp", "Referral", "Newspaper", "Other"];
 
 const STAGE_STYLE: Record<string, string> = {
   "New Lead": "border-info/25 bg-info/12 text-info",
@@ -84,6 +86,7 @@ const blank = {
   businessExperience: "",
   franchiseType: "",
   executive: "",
+  source: "",
   remarks: "",
   status: "New Lead" as FranchiseStage,
 };
@@ -173,8 +176,12 @@ export default function FranchiseLeads() {
     }
     setSaving(true);
     try {
+      // `source` arrived with lead-capture.sql; sent only when chosen, so a
+      // database without it still saves the lead.
+      const { source, ...rest } = draft;
       await createFranchiseLead({
-        ...draft,
+        ...rest,
+        ...(source ? { source } : {}),
         organizationId: orgId,
         // Empty boxes are left out rather than written as "", so a number
         // column never receives an empty string and a date never an empty day.
@@ -282,6 +289,8 @@ export default function FranchiseLeads() {
         AreaSqFt: l.centreAreaSqFt ?? "",
         Computers: l.computers ?? "",
         FranchiseType: l.franchiseType,
+        Source: l.source,
+        Campaign: l.utmCampaign,
         Executive: l.executive,
         Status: l.status,
         FollowUp: l.followUpAt,
@@ -338,6 +347,17 @@ export default function FranchiseLeads() {
         </div>
       ),
     },
+    {
+      key: "source",
+      header: "Source",
+      sortable: true,
+      cell: (lead) => (
+        <div className="space-y-1">
+          <Badge variant="outline">{lead.source || "Not recorded"}</Badge>
+          {lead.utmCampaign && <p className="text-xs text-muted-foreground">{lead.utmCampaign}</p>}
+        </div>
+      ),
+    },
     { key: "executive", header: "Executive", sortable: true, cell: (l) => l.executive || "—" },
     {
       key: "status",
@@ -372,6 +392,8 @@ export default function FranchiseLeads() {
     { label: "State", key: "state" },
     { label: "District", key: "district" },
     { label: "Investment", key: "investmentBudget" },
+    { label: "Source", key: "source" },
+    { label: "Campaign", key: "utmCampaign" },
     { label: "Executive", key: "executive" },
     {
       label: "Follow-up",
@@ -387,9 +409,9 @@ export default function FranchiseLeads() {
   return (
     <AppLayout>
       <PageHeader
-        title="Branch Lead Management"
-        description="Franchise applicants, from first enquiry to a branch that opens"
-        breadcrumbs={[{ label: "Branch Management", href: "/branch/view" }, { label: "Branch Leads" }]}
+        title="Franchise Leads"
+        description="Franchise applicants from the website, lead forms and ads — from first enquiry to a branch that opens"
+        breadcrumbs={[{ label: "Leads", href: "/branch/leads" }, { label: "Franchise Leads" }]}
         actions={
           <div className="flex gap-2">
             <Button variant="outline" className="gap-2" onClick={exportLeads} disabled={!leads.length}>
@@ -430,6 +452,8 @@ export default function FranchiseLeads() {
           variant="success"
         />
       </div>
+
+      <LeadCapturePanel kind="franchise" leads={leads} convertedStage="Converted" />
 
       <Card className="mb-6">
         <CardHeader>
@@ -762,6 +786,15 @@ export default function FranchiseLeads() {
               </Select>
             </div>
             <div className="space-y-2">
+              <Label>Lead source</Label>
+              <Select value={draft.source} onValueChange={(v) => setField("source", v)}>
+                <SelectTrigger><SelectValue placeholder="Where did they hear of us?" /></SelectTrigger>
+                <SelectContent>
+                  {SOURCES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
               <Label>Assigned executive</Label>
               <Input value={draft.executive} onChange={(e) => setField("executive", e.target.value)} />
             </div>
@@ -886,6 +919,8 @@ export default function FranchiseLeads() {
                   ["Franchise type", detail.franchiseType || "—"],
                   ["Experience", detail.businessExperience || "—"],
                   ["Executive", detail.executive || "—"],
+                  ["Source", detail.source || "—"],
+                  ["Ad campaign", detail.utmCampaign || "—"],
                   ["Qualification", detail.qualification || "—"],
                   ["Expected opening", detail.expectedOpeningAt ? new Date(detail.expectedOpeningAt).toLocaleDateString("en-IN") : "—"],
                   ["Next follow-up", detail.followUpAt ? new Date(detail.followUpAt).toLocaleString("en-IN") : "Not set"],
