@@ -29,9 +29,11 @@ export function UploadTile({
   const [file, setFile] = useState<{ name: string; dataUrl: string; uploadedAt: string } | null>(null);
 
   const choose = async () => {
-    const picked = await pickImage(accept);
+    // Photos are shrunk on picking; a PDF is not, and the branch's files all
+    // travel in one save that the server drops past about 5 MB.
+    const picked = await pickImage(accept, 2 * 1024 * 1024);
     if (picked === "too-large") {
-      toast({ title: "File too large", description: "Pick a file under 5 MB.", variant: "destructive" });
+      toast({ title: "File too large", description: "Pick a PDF under 2 MB, or a photo instead.", variant: "destructive" });
       return;
     }
     if (picked) setFile({ ...picked, uploadedAt: new Date().toISOString() });

@@ -47,9 +47,11 @@ export function BranchDocuments({
   }, [load]);
 
   const upload = async (slot: BranchDocumentSlot) => {
-    const picked = await pickImage(slot.accept);
+    // A file is sent inside the save, about a third larger than on disk, and
+    // the server drops a save past about 5 MB; photos are shrunk on picking.
+    const picked = await pickImage(slot.accept, 3 * 1024 * 1024);
     if (picked === "too-large") {
-      toast({ title: "File too large", description: "Pick a file under 5 MB.", variant: "destructive" });
+      toast({ title: "File too large", description: "Pick a PDF under 3 MB, or a photo instead.", variant: "destructive" });
       return;
     }
     if (!picked) return;

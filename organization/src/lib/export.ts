@@ -260,6 +260,51 @@ export function pickFile(accept: string): Promise<{ name: string; text: string }
  * banner uploads. Returns `"too-large"` rather than throwing so callers can
  * show their own message.
  */
+/** Photos larger than this are shrunk before they are kept. */
+const SHRINK_FROM_BYTES = 300 * 1024;
+/** The longest side a kept photo is shrunk to: sharp on a printed A4 page. */
+const MAX_IMAGE_SIDE = 1600;
+
+/**
+ * A photo straight off a phone is 3–5 MB. These are saved inside the record
+ * itself, so a form carrying eight of them (Create Branch: logo, stamp, branch
+ * and lab photos, director photo, signature, Aadhaar front and back) became a
+ * 30 MB request that the server dropped -- the browser reports it only as
+ * "Failed to fetch". Shrunk to 1600 px they are a few hundred KB each.
+ *
+ * WebP keeps a stamp's or signature's transparent background; where the
+ * browser cannot write WebP, a PNG stays PNG and anything else becomes JPEG.
+ * GIFs (animation) and SVGs (already small, and vector) are left alone, and
+ * so is any result that would come out larger than the original.
+ */
+export async function shrinkImage(file: File, dataUrl: string, waitMs = 8000): Promise<string> {
+  if (!file.type.startsWith("image/") || /gif|svg/.test(file.type) || file.size <= SHRINK_FROM_BYTES) return dataUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      // A photo the browser never finishes decoding must not hold the form up.
+      setTimeout(() => reject(new Error("timeout")), waitMs);
+      el.src = dataUrl;
+    });
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    let out = canvas.toDataURL("image/webp", 0.85);
+    if (!out.startsWith("data:image/webp")) {
+      out = file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.85);
+    }
+    return out.length < dataUrl.length ? out : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}
+
 export function pickImage(
   accept = "image/*",
   maxBytes = 5 * 1024 * 1024,
@@ -271,9 +316,16 @@ export function pickImage(
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return resolve(null);
-      if (file.size > maxBytes) return resolve("too-large");
+      // A photo is shrunk below, so only a document is held to the limit as picked.
+      const shrinkable = file.type.startsWith("image/") && !/gif|svg/.test(file.type);
+      if (file.size > (shrinkable ? Math.max(maxBytes, 20 * 1024 * 1024) : maxBytes)) return resolve("too-large");
       const reader = new FileReader();
-      reader.onload = () => resolve({ name: file.name, dataUrl: String(reader.result) });
+      reader.onload = async () => {
+        const dataUrl = await shrinkImage(file, String(reader.result));
+        // Still over the limit after shrinking (a huge panorama): refuse it as before.
+        if (dataUrl.length * 0.75 > maxBytes) return resolve("too-large");
+        resolve({ name: file.name, dataUrl });
+      };
       reader.onerror = () => resolve(null);
       reader.readAsDataURL(file);
     };
