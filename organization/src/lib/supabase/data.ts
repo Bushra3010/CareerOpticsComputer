@@ -2369,6 +2369,14 @@ async function insertBranchRow(payload: Record<string, unknown>) {
   if (error && isMissingBranchColumn(error)) {
     ({ data, error } = await attempt(withoutOptionalBranchColumns(payload)));
   }
+  if (error && /row-level security/i.test(error.message)) {
+    // The token's organisation claim is missing or differs from the one sent
+    // (admin-org-claim.sql), or this login is not an organisation admin.
+    throw new Error(
+      "Your login is not allowed to add a branch to this organisation. If you are the head office admin, " +
+        "run supabase/schema/admin-org-claim.sql in Supabase, then sign out and sign in again.",
+    );
+  }
   if (error) {
     throw new Error(
       (await describeBranchConflict(error, payload)) ||
