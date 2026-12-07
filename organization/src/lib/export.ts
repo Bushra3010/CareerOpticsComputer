@@ -263,7 +263,7 @@ export function pickFile(accept: string): Promise<{ name: string; text: string }
 /** Photos larger than this are shrunk before they are kept. */
 const SHRINK_FROM_BYTES = 300 * 1024;
 /** The longest side a kept photo is shrunk to: sharp on a printed A4 page. */
-const MAX_IMAGE_SIDE = 1600;
+const MAX_IMAGE_SIDE = 1280;
 
 /**
  * A photo straight off a phone is 3–5 MB. These are saved inside the record
@@ -295,9 +295,9 @@ export async function shrinkImage(file: File, dataUrl: string, waitMs = 8000): P
     const ctx = canvas.getContext("2d");
     if (!ctx) return dataUrl;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    let out = canvas.toDataURL("image/webp", 0.85);
+    let out = canvas.toDataURL("image/webp", 0.8);
     if (!out.startsWith("data:image/webp")) {
-      out = file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.85);
+      out = file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.8);
     }
     return out.length < dataUrl.length ? out : dataUrl;
   } catch {

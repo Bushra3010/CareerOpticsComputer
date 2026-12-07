@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shrinkImage } from "@/lib/export";
+import { assertSaveFits, MAX_SAVE_BYTES } from "@/lib/supabase/data";
 
 /**
  * Big photos are shrunk before they are saved inside a record (a request of
@@ -20,5 +21,21 @@ describe("shrinkImage", () => {
   it("keeps the original when the photo cannot be read", async () => {
     const broken = "data:image/jpeg;base64,not-a-photo";
     expect(await shrinkImage(fileOf("image/jpeg", 4_000_000), broken, 50)).toBe(broken);
+  });
+});
+
+
+describe("a branch save that would be too big for the server", () => {
+  const file = (bytes: number) => ({ name: "x.jpg", dataUrl: `data:image/jpeg;base64,${"A".repeat(bytes)}` });
+
+  it("lets an ordinary save through", () => {
+    expect(() => assertSaveFits({ branch: { name: "Ara", branchPhoto: file(400_000), labPhoto: file(400_000) } })).not.toThrow();
+  });
+
+  it("names the biggest uploads instead of failing with 'Failed to fetch'", () => {
+    const big = Math.ceil(MAX_SAVE_BYTES / 2);
+    expect(() => assertSaveFits({ branch: { branchPhoto: file(big), labPhoto: file(big), mohar: file(10_000) } })).toThrow(
+      /Branch Photo|Lab Photo/,
+    );
   });
 });

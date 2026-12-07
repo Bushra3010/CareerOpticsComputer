@@ -2383,17 +2383,58 @@ async function insertBranchRow(payload: Record<string, unknown>) {
  * database files it under the head office, numbers its code and records which
  * centre brought it in; the code sent in `input.branch` is not used.
  */
+/**
+ * The server drops a request of about 5 MB without answering, which the
+ * browser reports only as "TypeError: Failed to fetch". Checked before
+ * sending, so the form names the file that is too big instead.
+ */
+export const MAX_SAVE_BYTES = 4.5 * 1024 * 1024;
+
+const FILE_LABELS: Record<string, string> = {
+  mohar: "Branch Mohar (Stamp)", branchPhoto: "Branch Photo", labPhoto: "Lab Photo", statusDocument: "Status Document",
+  branchLogo: "Branch Logo", photo: "Director Photo", signature: "Director Signature", aadharFront: "Aadhaar Front", aadharBack: "Aadhaar Back",
+};
+
+export function assertSaveFits(parts: Record<string, unknown>) {
+  const size = JSON.stringify(parts).length;
+  if (size <= MAX_SAVE_BYTES) return;
+  const files: Array<[string, number]> = [];
+  for (const part of Object.values(parts)) {
+    if (!part || typeof part !== "object") continue;
+    for (const [key, value] of Object.entries(part as Record<string, unknown>)) {
+      const len = JSON.stringify(value ?? "").length;
+      if (len > 200 * 1024) files.push([FILE_LABELS[key] || key, len]);
+    }
+  }
+  files.sort((a, b) => b[1] - a[1]);
+  const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
+  throw new Error(
+    `The uploads add up to ${mb(size)}, more than the ${mb(MAX_SAVE_BYTES)} one save can carry. ` +
+      `Replace the biggest with a smaller photo or a scan under 1 MB: ${files.slice(0, 3).map(([n, l]) => `${n} (${mb(l)})`).join(", ")}.`,
+  );
+}
+
+/** "Failed to fetch" said as what it most often means here. */
+const describeNetworkFailure = (error: unknown) =>
+  error instanceof TypeError && /fetch/i.test(error.message)
+    ? new Error("The save did not reach the server. Check the internet connection; if it keeps failing, replace the largest uploaded file with a smaller one.")
+    : error;
+
 export async function createSubCentre(
   _organizationId: string,
   input: { branch: Record<string, unknown>; address: Record<string, unknown>; director: Record<string, unknown>; license?: Record<string, unknown> },
 ) {
-  const { data, error } = await supabase.rpc("create_sub_centre", {
+  // One request carries every file here.
+  assertSaveFits({ branch: input.branch, director: input.director });
+  const { data, error } = await supabase
+    .rpc("create_sub_centre", {
     p_branch: input.branch,
     p_address: input.address,
     p_director: input.director,
     p_license: input.license ?? null,
     p_prefix: codePrefix(String(input.address.state ?? ""), String(input.address.city ?? "")),
-  });
+  })
+    .then((r) => r, (e) => { throw describeNetworkFailure(e); });
   if (error) {
     if (/create_sub_centre/.test(error.message) && /find|exist|schema cache/i.test(error.message)) {
       throw new Error("Adding a centre from a centre login is not set up yet. Ask the head office to run franchise-sub-centres.sql.");
@@ -2541,7 +2582,12 @@ export async function createBranchWithDetails(
     license?: Record<string, unknown>;
   },
 ) {
-  const branch = await insertBranchRow({ ...input.branch, organizationId });
+  // The branch row and the director row go up as separate requests.
+  assertSaveFits({ branch: input.branch });
+  assertSaveFits({ director: input.director });
+  const branch = await insertBranchRow({ ...input.branch, organizationId }).catch((e) => {
+    throw describeNetworkFailure(e);
+  });
 
   const branchId = branch.id as string;
   try {
@@ -2732,7 +2778,11 @@ export async function updateBranchWithDetails(
     license?: Record<string, unknown>;
   },
 ) {
-  const result = await updateBranch(id, organizationId, input.branch);
+  assertSaveFits({ branch: input.branch });
+  if (input.director) assertSaveFits({ director: input.director });
+  const result = await updateBranch(id, organizationId, input.branch).catch((e) => {
+    throw describeNetworkFailure(e);
+  });
   if (input.address) {
     const update = (body: Record<string, unknown>) =>
       supabase.from("branch_addresses").update(body).eq("branchId", id);
