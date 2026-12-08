@@ -207,7 +207,7 @@ const AllUsers = () => {
       if (BRANCH_STAFF_LEVELS.includes(level) && canChooseBranch && draft.branchId === "none") {
         toast({
           title: "Choose a branch, or an organisation-wide role",
-          description: "A branch admin and branch staff work at a branch. For a head office user (who can also add franchises), make a role at the Organisation-wide level under Users → Roles, tick its pages in Access Control, and choose that role here.",
+          description: "Branch staff work at a branch. For a head office user, make a role at the Organisation-wide level under Users → Roles, tick its pages in Access Control, and choose that role here.",
           variant: "destructive",
         });
         return;
@@ -290,7 +290,7 @@ const AllUsers = () => {
         if (BRANCH_STAFF_LEVELS.includes(level) && !editing.branchId) {
           toast({
             title: "This user is at head office",
-            description: "Branch admin and branch staff levels need a branch. Give a head office user a role at the Organisation-wide level (Users → Roles), narrowed to their pages in Access Control.",
+            description: "Branch staff levels need a branch. Give a head office user a role at the Organisation-wide level (Users → Roles), narrowed to their pages in Access Control.",
             variant: "destructive",
           });
           return;

@@ -26,7 +26,7 @@ vi.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/data", () => ({
-  BRANCH_STAFF_LEVELS: ["BRANCH_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"],
+  BRANCH_STAFF_LEVELS: ["ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"],
   changeUserLevel: vi.fn(() => Promise.resolve({ success: true })),
   getUsers: (...a: unknown[]) => getUsers(...(a as [])),
   getRoles: () => Promise.resolve({ success: true, data: [] }),

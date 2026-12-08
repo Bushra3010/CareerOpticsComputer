@@ -31,7 +31,7 @@ vi.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/data", () => ({
-  BRANCH_STAFF_LEVELS: ["BRANCH_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"],
+  BRANCH_STAFF_LEVELS: ["ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"],
   changeUserLevel: vi.fn(() => Promise.resolve({ success: true })),
   getUsers: (...args: unknown[]) => getUsers(...(args as [])),
   getRoles: (...args: unknown[]) => getRoles(...(args as [])),
@@ -140,25 +140,6 @@ describe("giving a new login one of the institute's roles", () => {
 
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Choose a branch, or an organisation-wide role", variant: "destructive" })),
-    );
-    expect(createStaffUser).not.toHaveBeenCalled();
-  });
-
-  it("refuses a branch admin with no branch, which could neither run a centre nor add franchises", async () => {
-    getRoles.mockResolvedValue({
-      success: true,
-      data: [{ id: "role-bm", organizationId: "org1", name: "Branch Manager", description: "", baseRole: "BRANCH_ADMIN", modules: [], isSystem: false }],
-    });
-    open();
-    await waitFor(() => expect(getRoles).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: /add user/i }));
-    fillForm();
-    const picker = screen.getByRole("combobox", { name: /role for the new user/i });
-    fireEvent.keyDown(picker, { key: "Enter" });
-    fireEvent.click(await screen.findByText("Branch Manager"));
-    fireEvent.click(screen.getByRole("button", { name: /^create user$/i }));
-    await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Choose a branch, or an organisation-wide role" })),
     );
     expect(createStaffUser).not.toHaveBeenCalled();
   });
