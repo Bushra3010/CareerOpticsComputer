@@ -60,8 +60,9 @@ const titleCase = (value: string) =>
 
 export default function CreateBranch() {
   const { user, branchId } = useAuth();
-  // A centre adding a centre: the database files it and numbers its code.
-  const isCentre = Boolean(branchId);
+  // A branch admin adding a centre -- from its own centre, or from head
+  // office with no branch: the database files it and numbers its code.
+  const isCentre = Boolean(branchId) || String(user?.role || "").toUpperCase() === "BRANCH_ADMIN";
   const navigate = useNavigate();
   const { toast } = useToast();
   const [branches, setBranches] = useState<Branch[]>([]);

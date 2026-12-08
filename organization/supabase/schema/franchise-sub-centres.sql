@@ -1,7 +1,8 @@
 -- =====================================================================
 -- A franchise registers a new centre
 -- =====================================================================
--- A centre's own login may add a new centre, the same form the head office
+-- A branch admin -- a centre's own, or one at head office with no branch --
+-- may add a new centre, the same form the head office
 -- uses. The new centre stands under the head office like any other; it only
 -- remembers who brought it in ("createdByBranchId"), which the head office
 -- sees as "Created by" on All Franchises.
@@ -17,6 +18,9 @@
 
 alter table public.branches add column if not exists "createdByBranchId" text references public.branches("id") on delete set null;
 create index if not exists "branches_createdByBranchId_idx" on public.branches ("createdByBranchId");
+-- The login that added it: a Branch Admin at head office has no branch of
+-- its own, so the creator is kept by user as well.
+alter table public.branches add column if not exists "createdByUserId" text;
 
 
 -- ---------------------------------------------------------------------
@@ -92,11 +96,18 @@ declare
   v_code    text;
   v_now     timestamp(3) := current_timestamp;
 begin
-  if public.jwt_role() not in ('BRANCH_ADMIN') or v_caller is null then
-    raise exception 'Only a centre''s own login can add a centre here.';
+  if public.jwt_role() not in ('BRANCH_ADMIN') then
+    raise exception 'Only a branch admin login can add a centre here.';
   end if;
-  select "organizationId" into v_org from public.branches where "id" = v_caller and "deletedAt" is null;
-  if v_org is null then raise exception 'Your centre was not found.'; end if;
+  if v_caller is not null then
+    -- A centre's own admin: the new centre is filed in the centre's organisation.
+    select "organizationId" into v_org from public.branches where "id" = v_caller and "deletedAt" is null;
+    if v_org is null then raise exception 'Your centre was not found.'; end if;
+  else
+    -- A Branch Admin at head office (no branch): the organisation in its token.
+    select "id" into v_org from public.organizations where "id" = public.jwt_org_id();
+    if v_org is null then raise exception 'Your login is not attached to an organisation.'; end if;
+  end if;
 
   if p_prefix is null or p_prefix !~ '^COCA/[A-Z]{2}/[A-Z]{2}/$' then
     raise exception 'The centre code could not be made: choose the state and city.';
@@ -106,9 +117,10 @@ begin
 
   -- What the caller may not choose is set here, over whatever was sent.
   perform public.insert_json_row('public.branches',
-    (p_branch - 'id' - 'organizationId' - 'code' - 'createdByBranchId' - 'deletedAt')
+    (p_branch - 'id' - 'organizationId' - 'code' - 'createdByBranchId' - 'createdByUserId' - 'deletedAt')
     || jsonb_build_object('id', v_id, 'organizationId', v_org, 'code', v_code,
-                          'createdByBranchId', v_caller, 'createdAt', v_now, 'updatedAt', v_now));
+                          'createdByBranchId', v_caller, 'createdByUserId', auth.uid()::text,
+                          'createdAt', v_now, 'updatedAt', v_now));
   perform public.insert_json_row('public.branch_addresses',
     (p_address - 'id' - 'branchId') || jsonb_build_object('id', gen_random_uuid()::text, 'branchId', v_id, 'createdAt', v_now, 'updatedAt', v_now));
   perform public.insert_json_row('public.branch_directors',

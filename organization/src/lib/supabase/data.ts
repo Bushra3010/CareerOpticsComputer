@@ -2565,13 +2565,23 @@ export async function getBranchesWithStats(organizationId: string | null) {
 
   // Which centre added each one (franchise-sub-centres.sql); none means the head office.
   const nameOf = new Map((branches as Record<string, unknown>[]).map((b) => [String(b.id), `${b.name} (${b.code})`]));
+  // A branch admin at head office adds centres with no branch of its own; it is named by login.
+  const creatorIds = [...new Set((branches as Record<string, unknown>[]).map((b) => b.createdByUserId).filter(Boolean).map(String))];
+  const { data: creators } = creatorIds.length
+    ? await supabase.from("users").select("id, name, username").in("id", creatorIds)
+    : { data: [] as Array<{ id: string; name?: string; username?: string }> };
+  const userName = new Map(((creators || []) as Array<{ id: string; name?: string; username?: string }>).map((u) => [u.id, u.name || u.username || "A branch admin"]));
   return {
     success: true,
     data: (branches as Record<string, unknown>[]).map((b) => {
       const id = b.id as string;
       return {
         ...b,
-        createdByName: b.createdByBranchId ? nameOf.get(String(b.createdByBranchId)) || "Another centre" : "",
+        createdByName: b.createdByBranchId
+          ? nameOf.get(String(b.createdByBranchId)) || "Another centre"
+          : b.createdByUserId
+            ? userName.get(String(b.createdByUserId)) || "A branch admin"
+            : "",
         city: addressFor.get(id)?.city || "",
         state: addressFor.get(id)?.state || "",
         // The register is read district- and block-wise as well as by state.

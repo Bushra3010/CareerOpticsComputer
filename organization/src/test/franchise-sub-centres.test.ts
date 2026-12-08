@@ -40,9 +40,15 @@ describe("A centre adding a centre", () => {
     expect(sql).toMatch(/revoke all on function public\.insert_json_row/);
   });
 
+  it("lets a branch admin at head office (no branch) add one too, recorded as its creator", () => {
+    const sql = fs.readFileSync(path.join(process.cwd(), "supabase/schema/franchise-sub-centres.sql"), "utf8");
+    expect(sql).toMatch(/where "id" = public\.jwt_org_id\(\)/);
+    expect(sql).toMatch(/'createdByUserId', auth\.uid\(\)::text/);
+  });
+
   it("may make only the first login of a centre it added", () => {
     const fn = fs.readFileSync(path.join(process.cwd(), "supabase/functions/create-branch-user/index.ts"), "utf8");
-    expect(fn).toMatch(/branch\.createdByBranchId !== callerApp\.branchId/);
+    expect(fn).toMatch(/branch\.createdByBranchId === callerApp\.branchId\) \|\| branch\.createdByUserId === caller\.user\.id/);
     expect(fn).toMatch(/if \(!isAdmin\) return json\(\{ error: "This centre already has a login/);
   });
 });

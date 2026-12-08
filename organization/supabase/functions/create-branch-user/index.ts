@@ -83,7 +83,8 @@ Deno.serve(async (req) => {
   const isAdmin = ADMIN_ROLES.includes(callerRole);
   // A centre may make the first login of a centre it added itself
   // (create_sub_centre in franchise-sub-centres.sql); checked below.
-  const isCentre = callerRole === "BRANCH_ADMIN" && Boolean(callerApp.branchId);
+  // A branch admin -- a centre's own, or one at head office with no branch.
+  const isCentre = callerRole === "BRANCH_ADMIN";
   if (!isAdmin && !isCentre) {
     return json(
       {
@@ -114,7 +115,10 @@ Deno.serve(async (req) => {
     .eq("id", branchId)
     .single();
   if (branchError || !branch) return json({ error: "Branch not found" }, 404);
-  if (!isAdmin && branch.createdByBranchId !== callerApp.branchId) {
+  // The branch admin's own centre added it, or this very login did.
+  const addedByCaller =
+    (callerApp.branchId && branch.createdByBranchId === callerApp.branchId) || branch.createdByUserId === caller.user.id;
+  if (!isAdmin && !addedByCaller) {
     return json({ error: "A centre can only make the login of a centre it added." }, 403);
   }
 
