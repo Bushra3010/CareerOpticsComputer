@@ -117,3 +117,14 @@ describe("Super Admin", () => {
     expect((await getUserModules("u-ops")).data).toEqual(["/course/view"]);
   });
 });
+
+describe("a franchise owner's own pages", async () => {
+  const { withOwnerPages } = await import("@/lib/supabase/data");
+  it("keeps Add Franchise even when the role's list was ticked without it", () => {
+    expect(withOwnerPages("BRANCH_ADMIN", ["/centre/students"])).toEqual(["/centre/students", "/branch/create"]);
+  });
+  it("leaves the whole menu alone, and other levels as they were ticked", () => {
+    expect(withOwnerPages("BRANCH_ADMIN", [])).toEqual([]);
+    expect(withOwnerPages("STAFF", ["/centre/students"])).toEqual(["/centre/students"]);
+  });
+});

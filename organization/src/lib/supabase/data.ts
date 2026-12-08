@@ -5247,6 +5247,17 @@ export const isSuperAdminRole = (role: { name?: string | null; baseRole?: string
   String(role?.baseRole || "").toUpperCase() === "SUPER_ADMIN" ||
   /^\s*super\s*-?\s*admin\s*$/i.test(String(role?.name || ""));
 
+/**
+ * Pages a franchise owner (BRANCH_ADMIN) always keeps, whatever its role's
+ * list says: a list ticked before a page existed would otherwise hide it.
+ * An empty list already means the whole menu, so it is left as it is.
+ */
+const OWNER_PAGES = ["/branch/create"];
+export function withOwnerPages(baseRole: string | null | undefined, modules: string[]): string[] {
+  if (String(baseRole || "").toUpperCase() !== "BRANCH_ADMIN" || modules.length === 0) return modules;
+  return [...modules, ...OWNER_PAGES.filter((page) => !modules.includes(page))];
+}
+
 export async function getUserModules(
   userId: string | null,
   fallback?: { role?: string | null; organizationId?: string | null },
@@ -5276,7 +5287,7 @@ export async function getUserModules(
     if (role?.data && isSuperAdminRole(role.data)) {
       return { success: true as const, data: [] as string[], permissions: {} as Permissions };
     }
-    if (role?.data) return { success: true as const, data: role.data.modules, permissions: role.data.permissions };
+    if (role?.data) return { success: true as const, data: withOwnerPages(role.data.baseRole || row.role, role.data.modules), permissions: role.data.permissions };
     // The role itself could not be read: fall through to the built-in one.
   }
 
@@ -5291,7 +5302,7 @@ export async function getUserModules(
   const builtIn = roles?.data.find(
     (role) => role.isSystem && role.baseRole === String(row.role || "").toUpperCase(),
   );
-  return { success: true as const, data: builtIn?.modules ?? [], permissions: builtIn?.permissions ?? ({} as Permissions) };
+  return { success: true as const, data: withOwnerPages(row.role, builtIn?.modules ?? []), permissions: builtIn?.permissions ?? ({} as Permissions) };
 }
 
 /* ============================
