@@ -63,11 +63,11 @@ const GRANTABLE: Record<string, string[]> = {
 const userTypeFor = (role: string) =>
   role === "SUPER_ADMIN" || role === "ORGANIZATION_ADMIN" ? "ORGANIZATION" : "BRANCH";
 
-/** The four levels that belong to a branch. */
-const BRANCH_STAFF = ["ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"];
+/** The levels that belong to a branch: its admin (the franchise owner) and its staff. */
+const BRANCH_STAFF = ["BRANCH_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"];
 
 const HEAD_OFFICE_STAFF_HINT =
-  "Branch staff (teacher, staff) need a branch. For a head office user, " +
+  "A branch admin and branch staff need a branch: without one the login can neither run a centre nor act for the head office. For a head office user, " +
   "make a role at the Organisation-wide level under Users -> Roles, tick its pages in Access Control, and give them that role.";
 
 type Json = (body: unknown, status?: number) => Response;

@@ -147,6 +147,19 @@ export default function CreateBranch() {
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
 
+    // A branch admin attached to no branch can neither file a centre under
+    // its own (it has none) nor act for the head office: say so before
+    // sending rather than after the database refuses it.
+    if (!isCentre && !["SUPER_ADMIN", "ORGANIZATION_ADMIN"].includes(String(user?.role || "").toUpperCase())) {
+      toast({
+        title: "This login cannot add a franchise yet",
+        description:
+          "It is a branch-level login with no branch attached. The head office admin should open Users → All Users, edit this user and give it the Organisation Admin level (or an Organisation-wide role), then this user signs out and back in.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     const missing = REQUIRED.filter(([key]) => !value(key)).map(([, label]) => label);
     if (missing.length) {
       toast({

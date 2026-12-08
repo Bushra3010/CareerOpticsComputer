@@ -4977,8 +4977,8 @@ export async function createStaffUser(input: {
   };
 }
 
-/** The levels that belong to a branch; a head office login takes an organisation-wide one. */
-export const BRANCH_STAFF_LEVELS: SystemRole[] = ["ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"];
+/** The levels that belong to a branch -- the branch admin (a franchise owner) and its staff; a head office login takes an organisation-wide one. */
+export const BRANCH_STAFF_LEVELS: SystemRole[] = ["BRANCH_ADMIN", "ACCOUNTANT", "RECEPTIONIST", "TEACHER", "STAFF"];
 
 /**
  * Moves an existing login to another level. Through create-staff-user, which
