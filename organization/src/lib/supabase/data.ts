@@ -2370,6 +2370,20 @@ async function insertBranchRow(payload: Record<string, unknown>) {
     ({ data, error } = await attempt(withoutOptionalBranchColumns(payload)));
   }
   if (error && /row-level security/i.test(error.message)) {
+    // A token issued before the account's organisation claim was set still
+    // lacks it until it is renewed (about an hour, or a fresh sign-in). Renew
+    // it now and try once more, filing the branch under the organisation the
+    // new token carries, which is the one the policy compares against.
+    const { data: fresh } = await supabase.auth.refreshSession().catch(() => ({ data: { session: null } }));
+    const claimOrg = (fresh?.session?.user?.app_metadata as { organizationId?: string } | undefined)?.organizationId;
+    if (claimOrg) {
+      ({ data, error } = await attempt({ ...payload, organizationId: claimOrg }));
+      if (error && isMissingBranchColumn(error)) {
+        ({ data, error } = await attempt(withoutOptionalBranchColumns({ ...payload, organizationId: claimOrg })));
+      }
+    }
+  }
+  if (error && /row-level security/i.test(error.message)) {
     // The token's organisation claim is missing or differs from the one sent
     // (admin-org-claim.sql), or this login is not an organisation admin.
     throw new Error(
