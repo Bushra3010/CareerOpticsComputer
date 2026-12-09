@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, PhoneCall, Plus, Shield, SlidersHorizontal, Trash2, Users } from "lucide-react";
+import { Loader2, Pencil, PhoneCall, Plus, Shield, SlidersHorizontal, Trash2, UserCheck, Users } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { AppLayout } from "@/components/layout/AppLayout";
@@ -249,6 +249,29 @@ export default function UserRoles() {
     }
   };
 
+  /** Narrows the role's people to the franchises they created and the students they admitted. */
+  const setOwnRecordsOnly = async (role: RoleRow, on: boolean) => {
+    setSwitching(role.id);
+    try {
+      await updateRole(role.id, { ownRecordsOnly: on });
+      setRoles((list) => list.map((r) => (r.id === role.id ? { ...r, ownRecordsOnly: on } : r)));
+      toast({
+        title: on ? "Only own records" : "All records",
+        description: on
+          ? `"${role.name}" now sees only the franchises its people created and the students they admitted.`
+          : `"${role.name}" sees every franchise and student again.`,
+      });
+    } catch (error) {
+      toast({
+        title: "Could not change it",
+        description: error instanceof Error ? error.message : undefined,
+        variant: "destructive",
+      });
+    } finally {
+      setSwitching(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     try {
@@ -366,6 +389,23 @@ export default function UserRoles() {
                       // them off would only lock the head office out of its own list.
                       disabled={!mayEdit || switching === role.id || notInstalled || (role.isSystem && role.baseRole === "ORGANIZATION_ADMIN")}
                       onCheckedChange={(on) => void setLeadAccess(role, on)}
+                    />
+                  </div>
+                )}
+
+                {!role.isSystem && (
+                  <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+                    <Label htmlFor={`own-${role.id}`} className="flex items-center gap-2 text-sm font-normal">
+                      <UserCheck className="h-3.5 w-3.5 text-primary" />
+                      Only own records
+                    </Label>
+                    <Switch
+                      id={`own-${role.id}`}
+                      aria-label={`Only own records for ${role.name}`}
+                      title="Its people see only the franchises they created and the students they admitted."
+                      checked={role.ownRecordsOnly}
+                      disabled={!mayEdit || switching === role.id || notInstalled}
+                      onCheckedChange={(on) => void setOwnRecordsOnly(role, on)}
                     />
                   </div>
                 )}

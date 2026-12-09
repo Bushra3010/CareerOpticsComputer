@@ -5076,6 +5076,8 @@ export interface RoleRow {
   /** What the role may do on each page beyond opening it (role-permissions.sql).
    *  A page with no entry keeps every action. */
   permissions: Permissions;
+  /** Its people see only the franchises they created and the students they admitted (own-records-scope.sql). */
+  ownRecordsOnly: boolean;
 }
 
 const mapRole = (row: Record<string, unknown>): RoleRow => ({
@@ -5090,6 +5092,7 @@ const mapRole = (row: Record<string, unknown>): RoleRow => ({
     row.permissions && typeof row.permissions === "object" && !Array.isArray(row.permissions)
       ? (row.permissions as Permissions)
       : {},
+  ownRecordsOnly: Boolean(row.ownRecordsOnly),
 });
 
 /** True while roles.sql has not been run; the app falls back to the eight. */
@@ -5160,9 +5163,10 @@ export async function createRole(
 
 export async function updateRole(
   id: string,
-  input: Partial<{ name: string; description: string; baseRole: SystemRole; modules: string[]; permissions: Permissions }>,
+  input: Partial<{ name: string; description: string; baseRole: SystemRole; modules: string[]; permissions: Permissions; ownRecordsOnly: boolean }>,
 ) {
   const payload: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+  if (input.ownRecordsOnly !== undefined) payload.ownRecordsOnly = input.ownRecordsOnly;
   if (input.permissions !== undefined) payload.permissions = input.permissions;
   if (input.name !== undefined) payload.name = input.name.trim();
   if (input.description !== undefined) payload.description = input.description.trim() || null;
@@ -5176,6 +5180,9 @@ export async function updateRole(
     .select("*")
     .single();
   if (error) {
+    if (input.ownRecordsOnly !== undefined && (error.code === "PGRST204" || /ownRecordsOnly/.test(error.message || ""))) {
+      throw new Error("\"Only own records\" is not set up yet. Run supabase/schema/own-records-scope.sql in Supabase.");
+    }
     if (input.permissions !== undefined && (error.code === "PGRST204" || /permissions/.test(error.message || ""))) {
       throw new Error("Action permissions are not set up yet. Run supabase/schema/role-permissions.sql in Supabase.");
     }
