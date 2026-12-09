@@ -12,6 +12,15 @@ describe("Centre codes", () => {
     expect(nextBranchCode("Bihar", "Patna", [])).toBe("COCA/BR/PA/001");
   });
 
+  it("ignore codes that are not the academy's own, however long their number", () => {
+    expect(nextBranchCode("Bihar", "Patna", ["COCA/BR/AR/001", "TEST/DELETE/1796645254956", "TEST-FRANCHISE", "BR001"])).toBe("COCA/BR/PA/002");
+  });
+
+  it("number only the academy's own codes in the database too", () => {
+    const sql = fs.readFileSync(path.join(process.cwd(), "supabase/schema/franchise-sub-centres.sql"), "utf8");
+    expect(sql).toMatch(/\^COCA\/\[A-Z\]\{2\}\/\[A-Z\]\{2\}\/\(\\d\{1,6\}\)\$/);
+  });
+
   it("know the states' two-letter codes", () => {
     expect(stateCode("bihar")).toBe("BR");
     expect(stateCode("West Bengal")).toBe("WB");

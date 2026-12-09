@@ -62,12 +62,21 @@ stable
 security definer
 set search_path = public
 as $$
-  select p_prefix || lpad((coalesce(max((regexp_match(b."code", '(\d+)\s*$'))[1]::int), 0) + 1)::text, 3, '0')
+  -- Only the academy's own codes count (COCA/XX/YY/NNN): another code ending
+  -- in a long number (a test row, an imported id) must not set the series,
+  -- nor overflow it.
+  select p_prefix || lpad((coalesce(max((regexp_match(b."code", '^COCA/[A-Z]{2}/[A-Z]{2}/(\d{1,6})$'))[1]::int), 0) + 1)::text, 3, '0')
     from public.branches b
    where b."organizationId" = p_org;
 $$;
 
 revoke all on function public.next_centre_code(text, text) from public, anon, authenticated;
+
+-- A test branch from checking the policies carried a code ending in a
+-- 13-digit number, which overflowed the series above. It is deleted; its
+-- code is renamed so nothing counts it again.
+update public.branches set "code" = 'TEST-DELETED-' || left("id", 8)
+ where "code" like 'TEST/DELETE/%';
 
 
 -- ---------------------------------------------------------------------

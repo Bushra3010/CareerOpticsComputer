@@ -30,7 +30,8 @@ export function stateCode(state: string): string {
 /** The highest number at the end of the codes given so far. */
 export function lastSerial(codes: string[]): number {
   return codes.reduce((max, code) => {
-    const m = /(\d+)\s*$/.exec(String(code || ""));
+    // The academy's own codes only: another code ending in a long number must not set the series.
+    const m = /^COCA\/[A-Z]{2}\/[A-Z]{2}\/(\d{1,6})$/.exec(String(code || "").trim().toUpperCase());
     return m ? Math.max(max, Number(m[1])) : max;
   }, 0);
 }
