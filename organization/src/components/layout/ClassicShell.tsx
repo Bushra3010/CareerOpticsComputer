@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, ChevronRight, Globe, LogOut, Menu, Search, User, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Globe, KeyRound, LogOut, Menu, Search, User, X } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { classicLocate, classicMenu, type ClassicEntry } from "@/lib/classicMenu";
 import { canAccessWithRole } from "@/lib/navigation";
@@ -8,6 +8,7 @@ import { VIEWS } from "@/lib/roles";
 import { WALLET_CHANGED, getCentreSummary } from "@/lib/supabase/data";
 import { cn } from "@/lib/utils";
 import { CentreSwitcher } from "./CentreSwitcher";
+import { ChangePasswordDialog } from "./ChangePasswordDialog";
 
 /**
  * The classic franchise-panel frame: a teal top bar (menu toggle, a red
@@ -150,6 +151,7 @@ export function ClassicShell({ children, banner }: { children: React.ReactNode; 
   const matches = query.trim() ? pages.filter((p) => `${p.title} ${p.group}`.toLowerCase().includes(query.toLowerCase())).slice(0, 7) : [];
 
   const [accountOpen, setAccountOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   // "Add New" opens the centre panel's registration form where the role has it.
   const addUrl = canAccessWithRole(view, "/centre/student-add", allowedPaths) ? "/centre/student-add" : "/student/admission-form";
   const canAdd = view !== "student" && canAccessWithRole(view, addUrl, allowedPaths);
@@ -250,10 +252,12 @@ export function ClassicShell({ children, banner }: { children: React.ReactNode; 
               <button type="button" aria-label="Close menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setAccountOpen(false)} />
               <div role="menu" className="absolute right-0 top-11 z-50 w-48 overflow-hidden rounded-md bg-white py-1 text-[13.5px] text-slate-700 shadow-xl">
                 <Link to={profileUrl} onClick={() => setAccountOpen(false)} className="flex items-center gap-2 px-4 py-2 hover:bg-slate-100"><User className="h-4 w-4" />View Profile</Link>
+                <button type="button" data-perm-ignore onClick={() => { setAccountOpen(false); setPasswordOpen(true); }} className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-slate-100"><KeyRound className="h-4 w-4" />Change Password</button>
                 <button type="button" onClick={() => void logout()} className="flex w-full items-center gap-2 px-4 py-2 text-left text-red-600 hover:bg-slate-100"><LogOut className="h-4 w-4" />Logout</button>
               </div>
             </>
           )}
+          <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
         </div>
       </header>
 
