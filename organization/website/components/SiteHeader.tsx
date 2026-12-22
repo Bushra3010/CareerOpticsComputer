@@ -39,6 +39,8 @@ const MENU: Menu[] = [
       { href: "/verification.html#certificate", label: "Certificate Verification" },
       { href: "/verification.html#result", label: "Result" },
       { href: "/verification.html#admit", label: "Admit Card" },
+      { href: "/find-centre.html", label: "Find Study Centre" },
+      { href: "/downloads.html", label: "Downloads", note: "Prospectus, Franchise Proposal" },
     ],
   },
   { label: "Certification", href: "certification.html" },
@@ -49,6 +51,8 @@ const MENU: Menu[] = [
     items: [
       { href: "franchise.html", label: "Franchise Opportunity" },
       { href: "franchise.html#franchise", label: "Apply for Franchise" },
+      { href: "/find-centre.html", label: "Find Study Centre", note: "Verify a centre by its code" },
+      { href: "/downloads.html", label: "Franchise Proposal", note: "Download the PDF" },
       { href: BRAND.centreLogin, label: "Centre Login" },
     ],
   },

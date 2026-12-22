@@ -63,6 +63,8 @@ export default function SiteFooter() {
               <li><a href="gallery.html">Gallery</a></li>
               <li><a href="blog.html">Blog</a></li>
               <li><a href="franchise.html">Franchise</a></li>
+              <li><a href="/find-centre.html">Find Study Centre</a></li>
+              <li><a href="/downloads.html">Downloads</a></li>
               <li><a href="index.html#contact">Contact Us</a></li>
             </ul>
           </div>
