@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Download, FileText, IdCard, Printer, Send } from "lucide-react";
+import { Download, FileText, IdCard, MessageCircle, Printer, Send } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,8 @@ import { getPublicAdmitCard, type PublicAdmitCard } from "@/lib/supabase/examWor
 import { termLabel, termPlan } from "@/lib/examWorkflow";
 import { enrollmentSlipsPdf, studentCardsPdf } from "@/lib/brand/brandDocuments";
 import { admitCardsPdf } from "@/lib/admit-card-pdf";
+import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
 import {
   REQUEST_KINDS,
   asAdmitCardStudent,
@@ -157,10 +159,16 @@ export default function MyDocuments() {
       setCardBusy(false);
     }
   };
-  const downloadAdmitCard = () => {
+  const { share: sharePdf, sharing } = useWhatsAppPdf();
+  const downloadAdmitCard = (shareIt = false) => {
     if (!admitCard || !admitStudent) return toast({ title: "Admit card not issued yet", description: "Your centre issues it once the exam schedule is out.", variant: "destructive" });
     if (admitBlocked) return toast({ title: "Admit card on hold", description: `${money(dues.overdue)} is overdue. Clear it from Fees & receipts to release the card.`, variant: "destructive" });
-    admitCardsPdf(admitCard, [admitStudent], `admit-card-${profile?.rollNo}.pdf`);
+    const build = () => admitCardsPdf(admitCard, [admitStudent], `admit-card-${profile?.rollNo}.pdf`);
+    if (shareIt) {
+      void sharePdf({ build, text: shareCaption("admit card", profile?.name || "", [exam?.label, profile?.rollNo ? `Roll No ${profile.rollNo}` : ""].filter(Boolean).join(", "), instituteName()) });
+      return;
+    }
+    void build();
     toast({ title: "Admit card downloaded", description: `${exam?.label} · ${exam?.window}` });
   };
 
@@ -232,7 +240,8 @@ export default function MyDocuments() {
                 ? <p className="text-sm text-muted-foreground">{exam?.label} · {exam?.window}. Your admit card is on the academy's letterhead with your roll number, photo and paper-wise schedule.</p>
                 : <p className="py-10 text-center text-sm text-muted-foreground">Your admit card has not been issued yet. It appears here once your centre issues it.</p>}
               <div className="mt-4 flex flex-wrap gap-2">
-                <Button size="sm" onClick={downloadAdmitCard} disabled={!admitCard || !profile}><Download className="mr-1.5 h-3.5 w-3.5" />Download PDF</Button>
+                <Button size="sm" onClick={() => downloadAdmitCard()} disabled={!admitCard || !profile}><Download className="mr-1.5 h-3.5 w-3.5" />Download PDF</Button>
+                <Button size="sm" variant="outline" onClick={() => downloadAdmitCard(true)} disabled={!admitCard || !profile || sharing}><MessageCircle className="mr-1.5 h-3.5 w-3.5" />Share PDF on WhatsApp</Button>
                 {exam && <span className="self-center text-xs text-muted-foreground">{exam.window}</span>}
               </div>
             </CardContent>

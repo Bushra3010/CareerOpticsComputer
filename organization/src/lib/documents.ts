@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { savePdf } from "@/lib/pdfShare";
 import QRCode from "qrcode";
 import { instituteName } from "./instituteName";
 import { instituteLogo } from "./instituteLogo";
@@ -153,8 +154,7 @@ const footer = (doc: jsPDF, branch: string) => {
     { align: "center" },
   );
 };
-const save = (doc: jsPDF, name: string) =>
-  doc.save(name.replace(/[^a-z0-9._-]+/gi, "-"));
+const save = (doc: jsPDF, name: string) => savePdf(doc, name);
 
 /**
  * The student's application form: the academy's own admission form

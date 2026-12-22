@@ -1,0 +1,93 @@
+import type { jsPDF } from "jspdf";
+
+/**
+ * Sending a document's PDF itself on WhatsApp, not a link to it.
+ *
+ * Every PDF builder ends in `savePdf`, which normally downloads the file.
+ * `capturePdf` runs a builder with that download swapped for a hand-back, so
+ * the very same marksheet, certificate or admit card can be shared as a file
+ * without a second copy of how it is drawn.
+ */
+
+let sink: ((file: File) => void) | null = null;
+
+const cleanName = (name: string) => {
+  const safe = name.replace(/[^a-z0-9._-]+/gi, "-");
+  return /\.pdf$/i.test(safe) ? safe : `${safe}.pdf`;
+};
+
+/** The one way the document builders hand over a finished PDF. */
+export function savePdf(doc: jsPDF, name: string) {
+  const fileName = cleanName(name);
+  if (sink) {
+    sink(new File([doc.output("blob")], fileName, { type: "application/pdf" }));
+    return;
+  }
+  doc.save(fileName);
+}
+
+/** Runs a builder and returns the PDF it made instead of downloading it. */
+export async function capturePdf(build: () => Promise<unknown> | unknown): Promise<File> {
+  if (sink) throw new Error("Another PDF is still being prepared. Try again in a moment.");
+  let made: File | null = null;
+  sink = (file) => { made = file; };
+  try {
+    await build();
+  } finally {
+    sink = null;
+  }
+  if (!made) throw new Error("The PDF could not be made.");
+  return made;
+}
+
+/** True where the device can hand a file to WhatsApp (phones, and most desktops). */
+export function canShareFile(file: File): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+}
+
+export type ShareOutcome = "shared" | "cancelled" | "needs-tap" | "downloaded";
+
+/** Downloads the file, for devices that cannot share one. */
+export function downloadFile(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** wa.me with the message filled in: to the number when there is one. */
+export function whatsappTextLink(text: string, phone?: string | null) {
+  const digits = (phone || "").replace(/\D/g, "").replace(/^0+/, "");
+  const to = digits.length === 10 ? `91${digits}` : digits.length > 10 ? digits : "";
+  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+}
+
+/**
+ * Opens the share sheet with the PDF and the message under it; the person
+ * picks WhatsApp and the chat. A device that cannot share files gets the PDF
+ * downloaded and WhatsApp opened with the message, to attach it there.
+ *
+ * Making the PDF can take long enough that the browser no longer counts the
+ * share as following the click; "needs-tap" says so, and a second tap shares
+ * the file that is now ready.
+ */
+export async function sharePdf(file: File, text: string, phone?: string | null): Promise<ShareOutcome> {
+  if (canShareFile(file)) {
+    try {
+      await navigator.share({ files: [file], text, title: file.name });
+      return "shared";
+    } catch (e) {
+      const name = e instanceof Error ? e.name : "";
+      if (name === "AbortError") return "cancelled";
+      if (name === "NotAllowedError") return "needs-tap";
+      throw e;
+    }
+  }
+  downloadFile(file);
+  window.open(whatsappTextLink(text, phone), "_blank", "noopener,noreferrer");
+  return "downloaded";
+}

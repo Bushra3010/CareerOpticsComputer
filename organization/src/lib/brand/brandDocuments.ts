@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { savePdf } from "../pdfShare";
 import QRCode from "qrcode";
 import { documentArtwork, fontOn, pt, registerBrandFonts, rgb, type BrandFont } from "./pdfAssets";
 import type { StudentDocument } from "../documents";
@@ -268,7 +269,7 @@ export function ddmmyyyy(value: string | Date | null | undefined): string {
 
 const fullName = (s: { firstName: string; lastName: string }) => [s.firstName, s.lastName].filter(Boolean).join(" ").trim();
 
-const save = (doc: jsPDF, name: string) => doc.save(name.replace(/[^a-z0-9._-]+/gi, "-"));
+const save = (doc: jsPDF, name: string) => savePdf(doc, name);
 
 /* ------------------------------------------------------------------ */
 /* Statement of marks (A4 portrait, 595 x 842 pt)                       */

@@ -39,6 +39,8 @@ import {
   type MarksheetRecord,
 } from "@/lib/supabase/examWorkflow";
 import { printMarksheet, printMarksheets } from "./printMarksheet";
+import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
 import { studentName, useExamData } from "./useExamData";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -189,6 +191,18 @@ export default function Results() {
     } catch (e) {
       toast({ title: "Could not print marksheet", description: e instanceof Error ? e.message : "", variant: "destructive" });
     }
+  };
+
+  const { share: sharePdf } = useWhatsAppPdf();
+  /** The marksheet PDF itself on WhatsApp, with what it is written under it. */
+  const shareOnWhatsApp = (sheet: MarksheetRecord, row: { name: string; courseName: string; termName: string }) => {
+    if (!printable(sheet)) {
+      return toast({ title: "Waiting for approval", description: "This marksheet can be shared once the head office approves it.", variant: "destructive" });
+    }
+    void sharePdf({
+      build: () => printMarksheet(sheet, { ...optsFor(sheet), organizationId: user?.organizationId ?? null, ownBranch }),
+      text: shareCaption("result", row.name, [row.courseName, row.termName].filter((v) => v && v !== "—").join(", "), instituteName()),
+    });
   };
 
   /** Several marksheets in one go: one print run, or one PDF with a page per student. */
@@ -447,6 +461,7 @@ export default function Results() {
             actions={(r) => [
               { label: "Edit", onClick: () => edit(r) },
               { label: "Print marksheet", onClick: () => void print(r) },
+              { label: "Share PDF on WhatsApp", onClick: () => shareOnWhatsApp(r, r) },
               { label: "Delete", onClick: () => void remove(r), destructive: true },
             ]}
             emptyMessage="No results yet."

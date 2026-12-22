@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Award, Download, Printer } from "lucide-react";
+import { Award, Download, MessageCircle, Printer } from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import { getStudentPortalInvoices, getStudentProfile, getStudentPortalResults, i
 import { useAuth } from "@/contexts/AuthContext";
 import { certificatePdf, marksheetPdf } from "@/lib/documents";
 import { downloadCsv, printHtml } from "@/lib/export";
+import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
 import {
   resultSummary,
   asStudentDocument,
@@ -108,7 +110,10 @@ export default function MyResults() {
     return asStudentDocument(profile, invoices, exam ? rows : results);
   };
 
-  const marksheet = async () => {
+  const { share: sharePdf } = useWhatsAppPdf();
+
+  /** Downloads the marksheet, or with `shareIt` sends the PDF itself on WhatsApp. */
+  const marksheet = async (shareIt = false) => {
     if (!rows.length) return;
     const doc = asDoc();
     if (!doc) return;
@@ -116,8 +121,12 @@ export default function MyResults() {
     try {
       // Awaited: the marksheet renders a QR of the enrolment, so the file is
       // not on disk when the call returns and the toast would precede it.
-      await marksheetPdf(doc);
-      toast({ title: "Marksheet downloaded", description: `${exam} · ${rows.length} subjects` });
+      if (shareIt) {
+        await sharePdf({ build: () => marksheetPdf(doc), text: shareCaption("result", profile?.name || "", [profile?.course, exam].filter(Boolean).join(", "), instituteName()) });
+      } else {
+        await marksheetPdf(doc);
+        toast({ title: "Marksheet downloaded", description: `${exam} · ${rows.length} subjects` });
+      }
     } catch (err) {
       toast({
         title: "Marksheet failed",
@@ -143,7 +152,7 @@ export default function MyResults() {
     `);
   };
 
-  const certificate = async () => {
+  const certificate = async (shareIt = false) => {
     if (overall.failed) return toast({ title: "Certificate not available yet", description: `${overall.failed} subject${overall.failed === 1 ? "" : "s"} still need a pass before the certificate is issued.`, variant: "destructive" });
     if (dues > 0) return toast({ title: "Clear your dues first", description: "The certificate is released once the fee account is settled.", variant: "destructive" });
     const doc = asDoc();
@@ -154,8 +163,13 @@ export default function MyResults() {
       // wallet, whoever generates it; a wallet that cannot cover it holds the
       // download until the centre recharges.
       const issued = await issueCertificate(profile?.id ?? "", user?.name);
-      await certificatePdf(doc, { certificate_no: issued.certificateNo || "", serial_no: issued.serialNo || "" });
-      toast({ title: "Certificate downloaded" });
+      const build = () => certificatePdf(doc, { certificate_no: issued.certificateNo || "", serial_no: issued.serialNo || "" });
+      if (shareIt) {
+        await sharePdf({ build, text: shareCaption("certificate", profile?.name || "", profile?.course, instituteName()) });
+      } else {
+        await build();
+        toast({ title: "Certificate downloaded" });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       toast({
@@ -187,7 +201,8 @@ export default function MyResults() {
         breadcrumbs={[{ label: "Results & marksheets" }]}
         actions={<>
           <Button variant="outline" onClick={() => downloadCsv("my-results.csv", results)} disabled={loading || processing || !results.length}><Download />Export CSV</Button>
-          <Button variant="outline" onClick={certificate} disabled={loading || processing || !results.length}><Award />Certificate</Button>
+          <Button variant="outline" onClick={() => void certificate()} disabled={loading || processing || !results.length}><Award />Certificate</Button>
+          <Button variant="outline" onClick={() => void certificate(true)} disabled={loading || processing || !results.length}><MessageCircle />Share certificate PDF</Button>
         </>}
       />
 
@@ -217,7 +232,8 @@ export default function MyResults() {
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={print} disabled={!rows.length || processing}><Printer className="mr-1.5 h-3.5 w-3.5" />Print</Button>
-                <Button size="sm" onClick={marksheet} disabled={!rows.length || processing}><Download className="mr-1.5 h-3.5 w-3.5" />Marksheet PDF</Button>
+                <Button size="sm" onClick={() => void marksheet()} disabled={!rows.length || processing}><Download className="mr-1.5 h-3.5 w-3.5" />Marksheet PDF</Button>
+                <Button size="sm" variant="outline" onClick={() => void marksheet(true)} disabled={!rows.length || processing}><MessageCircle className="mr-1.5 h-3.5 w-3.5" />Share PDF on WhatsApp</Button>
               </div>
             </CardHeader>
             <CardContent>

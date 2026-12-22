@@ -24,6 +24,8 @@ import {
   type ExamSchedule,
 } from "@/lib/supabase/examWorkflow";
 import { brandAdmitCardsPdf, type AdmitCard } from "@/lib/brand/brandDocuments";
+import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
 import { studentName, useExamData, type ExamStudent } from "./useExamData";
 
 const day = (iso: string) =>
@@ -156,9 +158,8 @@ export default function AdmitCards() {
     }
   };
 
-  const print = async (records: AdmitCardRecord[]) => {
-    if (!records.length) return;
-    try {
+  /** Builds the admit-card PDF; `print` downloads it and the WhatsApp action shares it. */
+  const buildCards = async (records: AdmitCardRecord[]) => {
       const built: AdmitCard[] = [];
       for (const card of records) {
         const st = studentOf.get(card.studentId);
@@ -187,9 +188,24 @@ export default function AdmitCards() {
         });
       }
       await brandAdmitCardsPdf(built, records.length > 1 ? `admit-cards-${records.length}` : `admit-card-${records[0].rollNo}`);
+  };
+  const print = async (records: AdmitCardRecord[]) => {
+    if (!records.length) return;
+    try {
+      await buildCards(records);
     } catch (e) {
       toast({ title: "Could not print", description: e instanceof Error ? e.message : "", variant: "destructive" });
     }
+  };
+
+  const { share: sharePdf } = useWhatsAppPdf();
+  const shareOnWhatsApp = (card: AdmitCardRecord) => {
+    const st = studentOf.get(card.studentId);
+    const course = courseOf.get(card.courseId)?.name;
+    void sharePdf({
+      build: () => buildCards([card]),
+      text: shareCaption("admit card", studentName(st), [course, `Roll No ${card.rollNo}`].filter(Boolean).join(", "), instituteName()),
+    });
   };
 
   const remove = async (card: AdmitCardRecord) => {
@@ -354,6 +370,7 @@ export default function AdmitCards() {
             ]}
             actions={(r) => [
               { label: "Print", onClick: () => void print([r]) },
+              { label: "Share PDF on WhatsApp", onClick: () => shareOnWhatsApp(r) },
               { label: "Delete", onClick: () => void remove(r), destructive: true },
             ]}
             emptyMessage="No admit cards issued yet."

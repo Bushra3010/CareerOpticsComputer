@@ -31,6 +31,8 @@ import {
 } from "@/lib/supabase/examWorkflow";
 import { printMarksheet, printMarksheets } from "./printMarksheet";
 import { studentName, useExamData } from "./useExamData";
+import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const shown = (iso: string) =>
@@ -276,23 +278,36 @@ export default function Certificates({ passoutOnly = false }: { passoutOnly?: bo
   });
 
   /** One student's marksheet, beside their certificate. */
+  const buildSheetFor = async (sid: string, dates: { issueDate: string; examConductedDate: string }) => {
+    const sheet = sheetOf(sid);
+    if (sheet && !sheetApproved(sheet)) {
+      throw new Error("This marksheet is waiting for the head office's approval. It prints once approved.");
+    }
+    if (sheet) {
+      await printMarksheet(sheet, { ...sheetOpts(sheet, dates.examConductedDate), organizationId: user?.organizationId ?? null, ownBranch });
+      return;
+    }
+    // A student passed on the older per-paper exams has no term result: their published papers are the marksheet.
+    const { data } = await getStudentDocument(sid, ownBranch);
+    if (!data.examResults.length) throw new Error("This student has no result to print. Create it under Results first.");
+    await marksheetPdf({ ...data, rollNo: rollOf(sid) || data.rollNo, issueDate: dates.issueDate, examinationDate: dates.examConductedDate });
+  };
   const printSheetFor = async (sid: string, dates: { issueDate: string; examConductedDate: string }) => {
     try {
-      const sheet = sheetOf(sid);
-      if (sheet && !sheetApproved(sheet)) {
-        throw new Error("This marksheet is waiting for the head office's approval. It prints once approved.");
-      }
-      if (sheet) {
-        await printMarksheet(sheet, { ...sheetOpts(sheet, dates.examConductedDate), organizationId: user?.organizationId ?? null, ownBranch });
-        return;
-      }
-      // A student passed on the older per-paper exams has no term result: their published papers are the marksheet.
-      const { data } = await getStudentDocument(sid, ownBranch);
-      if (!data.examResults.length) throw new Error("This student has no result to print. Create it under Results first.");
-      await marksheetPdf({ ...data, rollNo: rollOf(sid) || data.rollNo, issueDate: dates.issueDate, examinationDate: dates.examConductedDate });
+      await buildSheetFor(sid, dates);
     } catch (e) {
       toast({ title: "Could not print marksheet", description: e instanceof Error ? e.message : "", variant: "destructive" });
     }
+  };
+  /** The certificate or marksheet PDF itself on WhatsApp, with what it is written under it. */
+  const { share: sharePdf } = useWhatsAppPdf();
+  const shareOnWhatsApp = (c: IssuedCertificate, kind: "certificate" | "result", row: { name: string; courseName: string; phone?: string }) => {
+    const dates = { issueDate: c.issueDate, examConductedDate: c.examConductedDate, certificateNo: c.certificateNo };
+    void sharePdf({
+      build: () => (kind === "certificate" ? printFor(c.studentId, dates) : buildSheetFor(c.studentId, dates)),
+      text: shareCaption(kind, row.name, row.courseName !== "—" ? row.courseName : null, instituteName()),
+      phone: row.phone,
+    });
   };
   const printSheet = (c: IssuedCertificate) => printSheetFor(c.studentId, { issueDate: c.issueDate, examConductedDate: c.examConductedDate });
 
@@ -563,6 +578,8 @@ export default function Certificates({ passoutOnly = false }: { passoutOnly?: bo
             actions={(r) => [
               { label: "Print certificate", onClick: () => void reprint(r) },
               { label: "Print marksheet", onClick: () => void printSheet(r) },
+              { label: "Share certificate PDF on WhatsApp", onClick: () => shareOnWhatsApp(r, "certificate", r) },
+              { label: "Share marksheet PDF on WhatsApp", onClick: () => shareOnWhatsApp(r, "result", r) },
             ]}
             emptyMessage="No certificates issued yet."
           />
