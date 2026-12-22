@@ -12,6 +12,9 @@ import { admissionPdf } from "@/lib/documents";
 import { enrollmentSlipsPdf, studentCardsPdf } from "@/lib/brand/brandDocuments";
 import { canIssueStudentLogin } from "@/lib/roles";
 import { StudentLoginDialog } from "@/components/student/StudentLoginDialog";
+import { useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
+import { instituteName } from "@/lib/instituteName";
+import { studentResultDocs } from "@/pages/exam/studentResultDocs";
 
 /**
  * One student on a page of their own (Students -> All Students -> the eye),
@@ -173,17 +176,32 @@ export default function CentreStudentView() {
         `id-card-${regNo.replace(/[^\w-]+/g, "-")}.pdf`,
       ), "ID card ready");
 
-  // The certificate and marksheet carry QR codes that open the verification page; that page is what is sent.
-  const whatsapp = () => {
-    const phone = String(s?.phone || s?.whatsappNumber || s?.fatherPhone || "").replace(/\D/g, "");
-    if (!phone) return toast({ title: "No mobile number on record", variant: "destructive" });
-    const site = "https://www.careeropticscomputer.in/verification.html";
-    const text =
-      `Dear ${name},\nYour Registration No. is ${regNo}.\n` +
-      `Check your result: ${site}?no=${encodeURIComponent(regNo)}#result\n` +
-      `Verify your certificate: ${site}?no=${encodeURIComponent(regNo)}#certificate\n` +
-      `— Career Optics Computer Academy`;
-    window.open(`https://wa.me/${phone.length === 10 ? `91${phone}` : phone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+  // The marksheet and certificate PDFs themselves go on WhatsApp, with a short line under them: no links.
+  const { share: sharePdf, sharing } = useWhatsAppPdf();
+  const whatsapp = async () => {
+    const phone = String(s?.phone || s?.whatsappNumber || s?.fatherPhone || "");
+    setBusy("whatsapp");
+    try {
+      const { builders, kinds, missing } = await studentResultDocs(id, {
+        ownBranch: ownBranch ?? null,
+        organizationId: user?.organizationId ?? null,
+        isAdmin: !ownBranch,
+      });
+      if (!builders.length) {
+        return toast({ title: "Nothing to send yet", description: missing.join(" "), variant: "destructive" });
+      }
+      if (missing.length) toast({ title: "Sending what is ready", description: missing.join(" ") });
+      const what = kinds.length > 1 ? "result and certificate" : kinds[0];
+      await sharePdf({
+        build: builders,
+        text: `Dear ${name},\nThis is your ${what}${regNo ? ` (Registration No. ${regNo})` : ""}.\n- ${instituteName()}`,
+        phone,
+      });
+    } catch (e) {
+      toast({ title: "Could not prepare the PDF", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
+    } finally {
+      setBusy("");
+    }
   };
 
   const docLink = `/certificate/issue?branch=${encodeURIComponent(String(s?.branchId || ""))}&student=${encodeURIComponent(id)}`;
@@ -223,7 +241,7 @@ export default function CentreStudentView() {
           <section className="overflow-hidden rounded-sm bg-white shadow-sm">
             <header className="flex flex-wrap items-center gap-2 bg-[#3d4451] px-5 py-4">
               <h2 className="mr-auto text-[16px] font-bold uppercase text-white">{name}</h2>
-              <button className={`${btn} bg-[#34bfa3]`} onClick={whatsapp}><MessageCircle className="h-3.5 w-3.5" /> Send Cert. &amp; Marks on WhatsApp</button>
+              <button className={`${btn} bg-[#34bfa3]`} onClick={() => void whatsapp()} disabled={!!busy || sharing}>{busy === "whatsapp" || sharing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />} Send Cert. &amp; Marks PDF on WhatsApp</button>
               <button className={`${btn} bg-[#2f80ed]`} onClick={applicationForm} disabled={!!busy}>
                 {busy === "form" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} Application Form
               </button>

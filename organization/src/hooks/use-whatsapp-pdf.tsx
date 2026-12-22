@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { capturePdf, sharePdf, type ShareOutcome } from "@/lib/pdfShare";
+import { capturePdfs, sharePdf, type ShareOutcome } from "@/lib/pdfShare";
 
 type ShareRequest = {
-  /** Builds the PDF exactly as its Download button does. */
-  build: () => Promise<unknown> | unknown;
+  /** Builds the PDF exactly as its Download button does; several builders share several PDFs at once. */
+  build: (() => Promise<unknown> | unknown) | Array<() => Promise<unknown> | unknown>;
   /** The message sent under the PDF. */
   text: string;
   /** The student's number, used where the file has to be attached by hand. */
@@ -21,9 +21,9 @@ export function useWhatsAppPdf() {
   const { toast } = useToast();
   const [sharing, setSharing] = useState(false);
 
-  const report = (outcome: ShareOutcome, file: File, req: ShareRequest) => {
+  const report = (outcome: ShareOutcome, file: File[], req: ShareRequest) => {
     if (outcome === "downloaded") {
-      toast({ title: "PDF downloaded", description: "WhatsApp is opening with the message. Attach the downloaded PDF in the chat." });
+      toast({ title: file.length > 1 ? "PDFs downloaded" : "PDF downloaded", description: "WhatsApp is opening with the message. Attach the downloaded PDF in the chat." });
     } else if (outcome === "needs-tap") {
       toast({
         title: "PDF is ready",
@@ -44,8 +44,8 @@ export function useWhatsAppPdf() {
     if (sharing) return;
     setSharing(true);
     try {
-      const file = await capturePdf(req.build);
-      report(await sharePdf(file, req.text, req.phone), file, req);
+      const files = await capturePdfs(Array.isArray(req.build) ? req.build : [req.build]);
+      report(await sharePdf(files, req.text, req.phone), files, req);
     } catch (e) {
       fail(e);
     } finally {

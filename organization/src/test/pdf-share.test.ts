@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capturePdf, savePdf, sharePdf, whatsappTextLink } from "@/lib/pdfShare";
+import { capturePdf, capturePdfs, savePdf, sharePdf, whatsappTextLink } from "@/lib/pdfShare";
 import { shareCaption } from "@/hooks/use-whatsapp-pdf";
 
 const fakeDoc = () => ({ save: vi.fn(), output: vi.fn(() => new Blob(["%PDF-1.4"], { type: "application/pdf" })) });
@@ -36,6 +36,18 @@ describe("PDF sharing", () => {
     const file = new File(["x"], "result.pdf", { type: "application/pdf" });
     expect(await sharePdf(file, "This is the result of Asha.")).toBe("shared");
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ files: [file], text: "This is the result of Asha." }));
+  });
+
+  it("sends the marksheet and certificate together as files, not links", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const files = await capturePdfs([() => savePdf(fakeDoc() as any, "marksheet-1"), () => savePdf(fakeDoc() as any, "certificate-1")]);
+    expect(files.map((f) => f.name)).toEqual(["marksheet-1.pdf", "certificate-1.pdf"]);
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { canShare: () => true, share });
+    expect(await sharePdf(files, "Dear Rahul,\nThis is your result and certificate.")).toBe("shared");
+    const sent = share.mock.calls[0][0];
+    expect(sent.files).toHaveLength(2);
+    expect(sent.text).not.toMatch(/https?:/);
   });
 
   it("asks for a second tap when the browser refuses a late share", async () => {

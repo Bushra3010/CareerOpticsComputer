@@ -40,9 +40,17 @@ export async function capturePdf(build: () => Promise<unknown> | unknown): Promi
   return made;
 }
 
-/** True where the device can hand a file to WhatsApp (phones, and most desktops). */
-export function canShareFile(file: File): boolean {
-  return typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
+/** Runs several builders one after another; one PDF each, in order. */
+export async function capturePdfs(builds: Array<() => Promise<unknown> | unknown>): Promise<File[]> {
+  const files: File[] = [];
+  for (const build of builds) files.push(await capturePdf(build));
+  return files;
+}
+
+/** True where the device can hand these files to WhatsApp (phones, and most desktops). */
+export function canShareFile(file: File | File[]): boolean {
+  const files = Array.isArray(file) ? file : [file];
+  return typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files });
 }
 
 export type ShareOutcome = "shared" | "cancelled" | "needs-tap" | "downloaded";
@@ -75,10 +83,11 @@ export function whatsappTextLink(text: string, phone?: string | null) {
  * share as following the click; "needs-tap" says so, and a second tap shares
  * the file that is now ready.
  */
-export async function sharePdf(file: File, text: string, phone?: string | null): Promise<ShareOutcome> {
-  if (canShareFile(file)) {
+export async function sharePdf(file: File | File[], text: string, phone?: string | null): Promise<ShareOutcome> {
+  const files = Array.isArray(file) ? file : [file];
+  if (canShareFile(files)) {
     try {
-      await navigator.share({ files: [file], text, title: file.name });
+      await navigator.share({ files, text, title: files[0]?.name });
       return "shared";
     } catch (e) {
       const name = e instanceof Error ? e.name : "";
@@ -87,7 +96,7 @@ export async function sharePdf(file: File, text: string, phone?: string | null):
       throw e;
     }
   }
-  downloadFile(file);
+  files.forEach(downloadFile);
   window.open(whatsappTextLink(text, phone), "_blank", "noopener,noreferrer");
   return "downloaded";
 }
