@@ -3,7 +3,8 @@
 --
 -- A visitor types a centre code (e.g. COCA-ARA-001) and sees whether it is
 -- a genuine, active Career Optics centre, with where it is and how to reach
--- it. A name, city or district (3+ letters) lists up to 12 centres instead.
+-- it. A name, city, district or a word of the address (3+ letters) lists
+-- up to 12 centres instead.
 --
 -- Only what a centre already shows on its own public site leaves the
 -- database: no owner's documents, wallet, or staff.
@@ -37,7 +38,13 @@ begin
          or b."name" ilike '%' || v_q || '%'
          or exists (select 1 from public.branch_addresses a
                      where a."branchId" = b."id"
-                       and (a."city" ilike v_q || '%' or a."district" ilike v_q || '%' or a."pincode" = v_q))
+                       and (a."pincode" = v_q
+                            -- Whole words anywhere: "Ara" finds "BHOJPUR (ARA)"
+                            -- but not "Arrah" or "Paras".
+                            or concat_ws(' ', a."city", a."district", a."block", a."streetAddress")
+                               ~* ('(^|[^a-z])' || regexp_replace(v_q, '([^a-zA-Z0-9 ])', '\\\1', 'g') || '([^a-z]|$)')
+                            or a."city" ilike v_q || '%'
+                            or a."district" ilike v_q || '%'))
        )
      order by (upper(b."code") = upper(v_q)) desc, b."name"
      limit 12
