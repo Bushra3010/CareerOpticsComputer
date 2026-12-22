@@ -33,6 +33,7 @@ import { printMarksheet, printMarksheets } from "./printMarksheet";
 import { studentName, useExamData } from "./useExamData";
 import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
 import { instituteName } from "@/lib/instituteName";
+import { studentPhone } from "./studentResultDocs";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const shown = (iso: string) =>
@@ -303,11 +304,13 @@ export default function Certificates({ passoutOnly = false }: { passoutOnly?: bo
   const { share: sharePdf } = useWhatsAppPdf();
   const shareOnWhatsApp = (c: IssuedCertificate, kind: "certificate" | "result", row: { name: string; courseName: string; phone?: string }) => {
     const dates = { issueDate: c.issueDate, examConductedDate: c.examConductedDate, certificateNo: c.certificateNo };
-    void sharePdf({
-      build: () => (kind === "certificate" ? printFor(c.studentId, dates) : buildSheetFor(c.studentId, dates)),
-      text: shareCaption(kind, row.name, row.courseName !== "—" ? row.courseName : null, instituteName()),
-      phone: row.phone,
-    });
+    void studentPhone(c.studentId).catch(() => row.phone || "").then((phone) =>
+      sharePdf({
+        build: () => (kind === "certificate" ? printFor(c.studentId, dates) : buildSheetFor(c.studentId, dates)),
+        text: shareCaption(kind, row.name, row.courseName !== "—" ? row.courseName : null, instituteName()),
+        phone: phone || row.phone,
+      }),
+    );
   };
   const printSheet = (c: IssuedCertificate) => printSheetFor(c.studentId, { issueDate: c.issueDate, examConductedDate: c.examConductedDate });
 

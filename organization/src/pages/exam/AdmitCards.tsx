@@ -26,6 +26,7 @@ import {
 import { brandAdmitCardsPdf, type AdmitCard } from "@/lib/brand/brandDocuments";
 import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
 import { instituteName } from "@/lib/instituteName";
+import { studentPhone } from "./studentResultDocs";
 import { studentName, useExamData, type ExamStudent } from "./useExamData";
 
 const day = (iso: string) =>
@@ -202,10 +203,13 @@ export default function AdmitCards() {
   const shareOnWhatsApp = (card: AdmitCardRecord) => {
     const st = studentOf.get(card.studentId);
     const course = courseOf.get(card.courseId)?.name;
-    void sharePdf({
-      build: () => buildCards([card]),
-      text: shareCaption("admit card", studentName(st), [course, `Roll No ${card.rollNo}`].filter(Boolean).join(", "), instituteName()),
-    });
+    void studentPhone(card.studentId).catch(() => "").then((phone) =>
+      sharePdf({
+        build: () => buildCards([card]),
+        text: shareCaption("admit card", studentName(st), [course, `Roll No ${card.rollNo}`].filter(Boolean).join(", "), instituteName()),
+        phone,
+      }),
+    );
   };
 
   const remove = async (card: AdmitCardRecord) => {

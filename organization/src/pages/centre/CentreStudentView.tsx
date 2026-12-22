@@ -179,7 +179,7 @@ export default function CentreStudentView() {
   // The marksheet and certificate PDFs themselves go on WhatsApp, with a short line under them: no links.
   const { share: sharePdf, sharing } = useWhatsAppPdf();
   const whatsapp = async () => {
-    const phone = String(s?.phone || s?.whatsappNumber || s?.fatherPhone || "");
+    const phone = String(s?.whatsappNumber || s?.phone || s?.fatherPhone || "");
     setBusy("whatsapp");
     try {
       const { builders, kinds, missing } = await studentResultDocs(id, {

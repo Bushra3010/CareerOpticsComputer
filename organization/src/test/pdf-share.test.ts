@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capturePdf, capturePdfs, savePdf, sharePdf, whatsappTextLink } from "@/lib/pdfShare";
+import { capturePdf, capturePdfs, savePdf, sharePdf, whatsappNumber, whatsappTextLink, whatsappWebLink } from "@/lib/pdfShare";
 import { shareCaption } from "@/hooks/use-whatsapp-pdf";
 
 const fakeDoc = () => ({ save: vi.fn(), output: vi.fn(() => new Blob(["%PDF-1.4"], { type: "application/pdf" })) });
@@ -63,5 +63,13 @@ describe("PDF sharing", () => {
   it("opens the student's chat when the number is known", () => {
     expect(whatsappTextLink("hi", "98765 43210")).toBe("https://wa.me/919876543210?text=hi");
     expect(whatsappTextLink("hi")).toBe("https://wa.me/?text=hi");
+  });
+
+  it("addresses the student's own chat", () => {
+    expect(whatsappNumber("7367878422")).toBe("917367878422");
+    expect(whatsappNumber("+91 73678 78422")).toBe("917367878422");
+    expect(whatsappNumber("07367878422")).toBe("917367878422");
+    expect(whatsappNumber("")).toBe("");
+    expect(whatsappWebLink("hi", "7367878422")).toBe("https://web.whatsapp.com/send?phone=917367878422&text=hi");
   });
 });

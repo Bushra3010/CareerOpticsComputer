@@ -41,6 +41,7 @@ import {
 import { printMarksheet, printMarksheets } from "./printMarksheet";
 import { shareCaption, useWhatsAppPdf } from "@/hooks/use-whatsapp-pdf";
 import { instituteName } from "@/lib/instituteName";
+import { studentPhone } from "./studentResultDocs";
 import { studentName, useExamData } from "./useExamData";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -199,10 +200,13 @@ export default function Results() {
     if (!printable(sheet)) {
       return toast({ title: "Waiting for approval", description: "This marksheet can be shared once the head office approves it.", variant: "destructive" });
     }
-    void sharePdf({
-      build: () => printMarksheet(sheet, { ...optsFor(sheet), organizationId: user?.organizationId ?? null, ownBranch }),
-      text: shareCaption("result", row.name, [row.courseName, row.termName].filter((v) => v && v !== "—").join(", "), instituteName()),
-    });
+    void studentPhone(sheet.studentId).catch(() => "").then((phone) =>
+      sharePdf({
+        build: () => printMarksheet(sheet, { ...optsFor(sheet), organizationId: user?.organizationId ?? null, ownBranch }),
+        text: shareCaption("result", row.name, [row.courseName, row.termName].filter((v) => v && v !== "—").join(", "), instituteName()),
+        phone,
+      }),
+    );
   };
 
   /** Several marksheets in one go: one print run, or one PDF with a page per student. */

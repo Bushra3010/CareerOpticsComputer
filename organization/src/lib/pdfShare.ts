@@ -67,11 +67,37 @@ export function downloadFile(file: File) {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** A mobile number as WhatsApp wants it (country code, digits only), or "" when it is not one. */
+export function whatsappNumber(phone?: string | null) {
+  const digits = (phone || "").replace(/\D/g, "").replace(/^0+/, "");
+  return digits.length === 10 ? `91${digits}` : digits.length > 10 ? digits : "";
+}
+
 /** wa.me with the message filled in: to the number when there is one. */
 export function whatsappTextLink(text: string, phone?: string | null) {
-  const digits = (phone || "").replace(/\D/g, "").replace(/^0+/, "");
-  const to = digits.length === 10 ? `91${digits}` : digits.length > 10 ? digits : "";
-  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${whatsappNumber(phone)}?text=${encodeURIComponent(text)}`;
+}
+
+/** WhatsApp Web's chat with the number, for a computer without the WhatsApp app. */
+export function whatsappWebLink(text: string, phone: string) {
+  return `https://web.whatsapp.com/send?phone=${whatsappNumber(phone)}&text=${encodeURIComponent(text)}`;
+}
+
+const isPhone = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+/**
+ * Opens WhatsApp straight on this number's chat with the message typed in. A
+ * computer goes to the WhatsApp app (whatsapp://), a phone through wa.me,
+ * which the phone hands to the app. Neither can carry a file: the PDF is
+ * downloaded beside it, to drop into the chat.
+ */
+export function openWhatsAppChat(text: string, phone: string) {
+  const to = whatsappNumber(phone);
+  if (isPhone()) {
+    window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+  } else {
+    window.location.href = `whatsapp://send?phone=${to}&text=${encodeURIComponent(text)}`;
+  }
 }
 
 /**

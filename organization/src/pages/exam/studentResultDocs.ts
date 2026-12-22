@@ -72,3 +72,10 @@ export async function studentResultDocs(
 
   return { builders, kinds, missing };
 }
+
+/** The number to send a student's documents to: their WhatsApp, else mobile, else a parent's. */
+export async function studentPhone(studentId: string): Promise<string> {
+  const { data } = await supabase.from("students").select("*").eq("id", studentId).maybeSingle();
+  const row = (data || {}) as Record<string, unknown>;
+  return String(row.whatsappNumber || row.phone || row.fatherPhone || "");
+}
