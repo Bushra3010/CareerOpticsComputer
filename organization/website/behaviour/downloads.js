@@ -214,7 +214,7 @@
         doc.save('career-optics-prospectus.pdf');
     }
 
-    button.addEventListener('click', function(){
+    function prospectus(){
         button.disabled = true;
         var label = button.textContent;
         button.textContent = 'Preparing…';
@@ -225,6 +225,11 @@
         }).catch(function(){
             say('Could not prepare the prospectus right now. Please try again, or call us on ' + (brand.phone || 'the head office') + '.', true);
         }).then(function(){ button.disabled = false; button.textContent = label; });
-    });
+    }
+
+    button.addEventListener('click', prospectus);
+
+    /* The navbar's Download > Prospectus lands here with ?file=prospectus. */
+    if(new URLSearchParams(location.search).get('file') === 'prospectus') prospectus();
 
 })();

@@ -10,7 +10,7 @@ import { BRAND } from "./brand";
  * #menuBtn / #mobileMenu; they now step aside when those are absent.
  */
 
-type Link = { href: string; label: string; note?: string };
+type Link = { href: string; label: string; note?: string; download?: boolean };
 type Menu = { label: string; href?: string; items?: Link[] };
 
 const MENU: Menu[] = [
@@ -40,7 +40,6 @@ const MENU: Menu[] = [
       { href: "/verification.html#result", label: "Result" },
       { href: "/verification.html#admit", label: "Admit Card" },
       { href: "/find-centre.html", label: "Find Study Centre" },
-      { href: "/downloads.html", label: "Downloads", note: "Prospectus, Franchise Proposal" },
     ],
   },
   { label: "Certification", href: "certification.html" },
@@ -52,8 +51,14 @@ const MENU: Menu[] = [
       { href: "franchise.html", label: "Franchise Opportunity" },
       { href: "franchise.html#franchise", label: "Apply for Franchise" },
       { href: "/find-centre.html", label: "Find Study Centre", note: "Verify a centre by its code" },
-      { href: "/downloads.html", label: "Franchise Proposal", note: "Download the PDF" },
       { href: BRAND.centreLogin, label: "Centre Login" },
+    ],
+  },
+  {
+    label: "Download",
+    items: [
+      { href: "/downloads.html?file=prospectus", label: "Prospectus", note: "All courses, PDF" },
+      { href: "/downloads/career-optics-franchise-proposal.pdf", label: "Franchise Proposal", note: "PDF", download: true },
     ],
   },
   { label: "Contact Us", href: "index.html#contact" },
@@ -154,7 +159,7 @@ export default function SiteHeader() {
                     </button>
                     <div className="co-drop">
                       {m.items.map((l) => (
-                        <a key={l.href + l.label} href={l.href}>
+                        <a key={l.href + l.label} href={l.href} download={l.download || undefined}>
                           {l.label}
                           {l.note && <small>{l.note}</small>}
                         </a>
@@ -177,7 +182,7 @@ export default function SiteHeader() {
               <details key={m.label}>
                 <summary>{m.label}</summary>
                 {m.items.map((l) => (
-                  <a key={l.href + l.label} href={l.href}>{l.label}</a>
+                  <a key={l.href + l.label} href={l.href} download={l.download || undefined}>{l.label}</a>
                 ))}
               </details>
             ) : (
