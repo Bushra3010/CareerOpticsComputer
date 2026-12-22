@@ -57,7 +57,7 @@ const MENU: Menu[] = [
   {
     label: "Download",
     items: [
-      { href: "/downloads.html?file=prospectus", label: "Prospectus", note: "All courses, PDF" },
+      { href: "/downloads/career-optics-prospectus-2026-27.pdf", label: "Prospectus", note: "Course brochure 2026–27, PDF", download: true },
       { href: "/downloads/career-optics-franchise-proposal.pdf", label: "Franchise Proposal", note: "PDF", download: true },
     ],
   },
